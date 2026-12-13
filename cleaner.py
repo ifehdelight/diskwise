@@ -79,8 +79,22 @@ def cmd_scan(args: argparse.Namespace) -> int:
 
 
 def cmd_clean(args: argparse.Namespace) -> int:
-    mode = "apply" if args.apply else "dry-run"
-    print(f"clean ({mode}): not implemented yet (arrives in Step 5)")
+    files = scan_files()
+
+    if not files:
+        print("Nothing to clean.")
+        return 0
+
+    total = sum(f["size"] for f in files)
+    print(f"Would delete {len(files)} file(s), {format_size(total)} total:\n")
+    for f in files:
+        print(f"  {f['size_human']:>8}  {f['relative']}")
+    print(f"\nTotal: {format_size(total)} ({len(files)} files)")
+
+    if args.apply:
+        print("\n--apply not implemented yet (Step 6). Run without --apply for dry-run.")
+    else:
+        print("\nDry-run only. Use --apply to delete (Step 6).")
     return 0
 
 
