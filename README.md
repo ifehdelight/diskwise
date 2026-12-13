@@ -37,4 +37,6 @@ python3 cleaner.py clean --apply        # delete after confirmation (Step 6)
 ## Status
 
 - Step 1 complete: CLI skeleton, docs, local git repository.
+- Step 2 complete: `safety.py` guards (allowed roots, protected paths,
+  symlink rejection) with a demo verification pass.
 - `scan`, `clean` and deletion are implemented incrementally (see project plan).
