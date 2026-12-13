@@ -39,4 +39,6 @@ python3 cleaner.py clean --apply        # delete after confirmation (Step 6)
 - Step 1 complete: CLI skeleton, docs, local git repository.
 - Step 2 complete: `safety.py` guards (allowed roots, protected paths,
   symlink rejection) with a demo verification pass.
+- Step 3 complete: read-only `scanner.py` classifying python cache, home
+  cache, stale temp/log files and old empty directories; fixture test 10/10.
 - `scan`, `clean` and deletion are implemented incrementally (see project plan).
