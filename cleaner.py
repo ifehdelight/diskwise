@@ -8,11 +8,73 @@ and will require --apply plus typed confirmation.
 from __future__ import annotations
 
 import argparse
+import json
+import os
 import sys
+from pathlib import Path
+
+from safety import HOME, check_path
+
+
+def format_size(bytes_: int) -> str:
+    """Human-readable file size."""
+    for unit in ("B", "KB", "MB", "GB"):
+        if bytes_ < 1024:
+            return f"{bytes_:.1f}{unit}"
+        bytes_ /= 1024
+    return f"{bytes_:.1f}TB"
+
+
+def scan_files() -> list[dict]:
+    """Walk HOME and return eligible files with metadata."""
+    results = []
+    for root, dirs, files in os.walk(HOME):
+        root_path = Path(root)
+
+        # Skip protected directories entirely (safety check will also catch them,
+        # but pruning here avoids unnecessary stat calls)
+        dirs[:] = [d for d in dirs if not (root_path / d).is_symlink()]
+
+        for name in files:
+            path = root_path / name
+            try:
+                verdict = check_path(path)
+            except (OSError, PermissionError):
+                # Skip files we can't stat or resolve
+                continue
+
+            if verdict.safe:
+                try:
+                    size = path.stat().st_size
+                except OSError:
+                    continue
+                results.append(
+                    {
+                        "path": str(path),
+                        "relative": str(path.relative_to(HOME)),
+                        "size": size,
+                        "size_human": format_size(size),
+                    }
+                )
+    return results
 
 
 def cmd_scan(args: argparse.Namespace) -> int:
-    print("scan: not implemented yet (arrives in Step 3)")
+    files = scan_files()
+
+    if args.json:
+        print(json.dumps(files, indent=2))
+        return 0
+
+    if not files:
+        print("No reclaimable files found.")
+        return 0
+
+    total = sum(f["size"] for f in files)
+    print(f"Found {len(files)} reclaimable file(s), {format_size(total)} total:\n")
+    for f in files:
+        print(f"  {f['size_human']:>8}  {f['relative']}")
+    print(f"\nTotal: {format_size(total)} ({len(files)} files)")
     return 0
 
 
@@ -32,6 +94,11 @@ def build_parser() -> argparse.ArgumentParser:
     scan = subparsers.add_parser(
         "scan",
         help="report reclaimable files (read-only)",
+    )
+    scan.add_argument(
+        "--json",
+        action="store_true",
+        help="output machine-readable JSON",
     )
     scan.set_defaults(func=cmd_scan)
 
