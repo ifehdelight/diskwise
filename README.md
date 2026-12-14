@@ -19,19 +19,25 @@ of what will go before anything is removed.
 ## Safety rules
 
 1. **Dry-run by default.** `clean` without `--apply` never deletes anything.
-2. **Typed confirmation.** `clean --apply` asks for explicit confirmation.
-3. **Deletion log.** Every deletion is appended to a log file.
-4. **Protected paths.** `.git`, source files, configs and virtualenvs are
-   never deleted. Symlinks are never followed or deleted through.
+2. **Typed confirmation.** `clean --apply` asks you to type `delete`.
+3. **Deletion log.** Every attempt is appended to `~/.phone-cleaner.log`.
+4. **Protected paths.** `.git`, source files, configuration (including
+   `.env`), project metadata and licenses, web assets, shell history, live
+   SQLite `-wal`/`-shm`/`-journal` files and virtualenvs are never deleted.
+   Symlinks are never followed or deleted through.
 5. **Recent files exempt.** Temp/log files modified in the last 7 days are
-   left alone.
+   left alone — they may still be in active use by a running program.
+6. **Re-check before unlink.** Every path passes the safety gate again
+   immediately before deletion, after the scan.
 
 ## Usage
 
 ```bash
 python3 cleaner.py scan                 # report reclaimable space (read-only)
+python3 cleaner.py scan --json          # machine-readable report
+python3 cleaner.py scan --top 10        # only the 10 largest files
 python3 cleaner.py clean                # dry-run preview
-python3 cleaner.py clean --apply        # delete after confirmation (Step 6)
+python3 cleaner.py clean --apply        # delete after typing 'delete'
 ```
 
 ## Status
@@ -39,6 +45,8 @@ python3 cleaner.py clean --apply        # delete after confirmation (Step 6)
 - Step 1 complete: CLI skeleton, docs, local git repository.
 - Step 2 complete: `safety.py` guards (allowed roots, protected paths,
   symlink rejection) with a demo verification pass.
-- Step 3 complete: read-only `scanner.py` classifying python cache, home
-  cache, stale temp/log files and old empty directories; fixture test 10/10.
-- `scan`, `clean` and deletion are implemented incrementally (see project plan).
+- Step 3 complete: `scan` reports reclaimable files (text or `--json`).
+- Step 5 complete: `clean` dry-run preview.
+- Step 6 complete: `clean --apply` deletes after typed confirmation and
+  logs every attempt to `~/.phone-cleaner.log`.
+- Next: prune cache directories that deletion leaves empty.

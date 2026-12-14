@@ -3,7 +3,12 @@
 Every deletion candidate must pass :func:`check_path`. The rules are
 deliberately conservative: a path must live inside an allowed root, must
 not be (or pass through) a protected location, must not be a symlink, and
-must not look like source code, configuration or project metadata.
+must not look like source code, configuration, user data or a live
+database file.
+
+:func:`is_recent_temp_file` adds the "in use" rule: temp/log files
+modified within the exemption window are never nominated, so the cleaner
+does not race a running program for its own log.
 
 The scanner only *nominates* files; this module is the second, independent
 gate that can veto anything before deletion is ever considered.
@@ -11,6 +16,7 @@ gate that can veto anything before deletion is ever considered.
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -36,54 +42,125 @@ PROTECTED_NAMES = frozenset(
     }
 )
 
-# Individual files that are never deleted (shell/profile config).
+# Individual files that are never deleted: shell/profile config, user
+# history, project metadata and the cleaner's own log.
 PROTECTED_FILES = frozenset(
     {
+        ".bash_history",
         ".bash_profile",
         ".bashrc",
+        ".dockerignore",
+        ".env",
+        ".gitattributes",
         ".gitconfig",
+        ".gitignore",
+        ".lesshst",
+        ".npmignore",
+        ".phone-cleaner.log",
         ".profile",
+        ".python_history",
         ".tmux.conf",
         ".zshrc",
+        "COPYING",
+        "Dockerfile",
+        "LICENSE",
+        "LICENCE",
+        "Makefile",
+        "NOTICE",
+        "PKG-INFO",
+        "Procfile",
     }
 )
 
-# File extensions that indicate source code, configuration or user data.
-# They are protected outside recognised cache directories.
+# File extensions that indicate source code, configuration, user data,
+# documents, web assets or live database files. They are protected outside
+# recognised cache directories.
 PROTECTED_SUFFIXES = frozenset(
     {
+        # source code
         ".c",
-        ".cfg",
-        ".conf",
+        ".cjs",
         ".cpp",
-        ".db",
+        ".cs",
         ".go",
         ".h",
-        ".ini",
         ".java",
         ".js",
-        ".json",
         ".jsx",
-        ".lock",
-        ".md",
+        ".mjs",
+        ".php",
+        ".prisma",
         ".py",
         ".rb",
         ".rs",
+        ".scala",
+        ".scm",
         ".sh",
-        ".sqlite",
-        ".sqlite3",
-        ".toml",
+        ".swift",
         ".ts",
         ".tsx",
-        ".txt",
+        ".vue",
+        ".wasm",
+        # configuration and project metadata
+        ".cfg",
+        ".conf",
+        ".env",
+        ".ini",
+        ".json",
+        ".lock",
+        ".properties",
+        ".toml",
+        ".webmanifest",
         ".yaml",
         ".yml",
+        # documents and markup
+        ".css",
+        ".htm",
+        ".html",
+        ".less",
+        ".md",
+        ".pdf",
+        ".rst",
+        ".sass",
+        ".scss",
+        ".txt",
+        ".xml",
+        # data and databases — live -wal/-shm/-journal files must never be
+        # unlinked while their database may be open
+        ".db",
+        ".db-journal",
+        ".db-shm",
+        ".db-wal",
+        ".sql",
+        ".sqlite",
+        ".sqlite-shm",
+        ".sqlite-wal",
+        ".sqlite3",
+        ".sqlite3-shm",
+        ".sqlite3-wal",
+        # images, fonts and media
+        ".avif",
+        ".gif",
+        ".ico",
+        ".jpeg",
+        ".jpg",
+        ".otf",
+        ".png",
+        ".svg",
+        ".ttf",
+        ".webp",
+        ".woff",
+        ".woff2",
     }
 )
 
 # Directories whose entire contents are understood as disposable cache,
 # so the suffix rule above does not apply inside them.
 CACHE_DIR_NAMES = frozenset({".cache", "__pycache__"})
+
+# Temp/log files touched within this window are assumed to be in active use.
+RECENT_EXEMPTION_DAYS = 7
+TEMP_LOG_SUFFIXES = frozenset({".log", ".pid", ".temp", ".tmp"})
 
 
 @dataclass(frozen=True)
@@ -104,7 +181,24 @@ def is_inside_cache_dir(relative: Path) -> bool:
     return not CACHE_DIR_NAMES.isdisjoint(relative.parts)
 
 
-def check_path(path: Path) -> Verdict:
+def is_recent_temp_file(path: Path, now: float | None = None) -> bool:
+    """True when ``path`` is a temp/log file modified within the window.
+
+    ``now`` is injectable for tests. If the file cannot be stat'ed it is
+    treated as in use, because deleting something we cannot inspect is the
+    less reversible mistake.
+    """
+    if path.suffix.lower() not in TEMP_LOG_SUFFIXES:
+        return False
+    try:
+        mtime = path.stat().st_mtime
+    except OSError:
+        return True
+    current = time.time() if now is None else now
+    return current - mtime < RECENT_EXEMPTION_DAYS * 86_400
+
+
+def check_path(path: Path, deep: bool = True) -> Verdict:
     """Decide whether ``path`` is even eligible for deletion.
 
     Order matters:
@@ -112,27 +206,34 @@ def check_path(path: Path) -> Verdict:
        both the path itself and any symlinked ancestor;
     2. the resolved path must stay inside an allowed root;
     3. protected directory names veto everything below them;
-    4. protected file names and source/config suffixes veto the file itself,
-       unless it sits inside a recognised cache directory.
+    4. protected file names and source/config/data suffixes veto the file
+       itself, unless it sits inside a recognised cache directory.
+
+    ``deep=False`` skips the symlink-ancestor walk and path resolution.
+    Only use it when the caller already knows every ancestor is a real
+    directory — e.g. a walk that prunes symlinked directories. Deletion
+    must always use the default deep check.
     """
     if path.is_symlink():
         return Verdict(False, "symlink: never followed or deleted")
 
-    # A symlinked ancestor could otherwise redirect a deletion to a path
-    # that only *looks* eligible. Refuse to walk through any of them.
-    for parent in path.parents:
-        if parent == HOME:
-            break
-        if parent.is_symlink():
-            return Verdict(False, "symlink in path: never followed")
+    if deep:
+        # A symlinked ancestor could otherwise redirect a deletion to a
+        # path that only *looks* eligible. Refuse to walk through any.
+        for parent in path.parents:
+            if parent == HOME:
+                break
+            if parent.is_symlink():
+                return Verdict(False, "symlink in path: never followed")
+        candidate = path.resolve(strict=False)
+    else:
+        candidate = path
 
-    resolved = path.resolve(strict=False)
-
-    if not is_inside_allowed_root(resolved):
+    if not is_inside_allowed_root(candidate):
         return Verdict(False, "outside allowed roots")
 
     try:
-        relative = resolved.relative_to(HOME)
+        relative = candidate.relative_to(HOME)
     except ValueError:  # exhausted by the root check, kept for clarity
         return Verdict(False, "outside allowed roots")
 
@@ -142,11 +243,11 @@ def check_path(path: Path) -> Verdict:
     if not PROTECTED_NAMES.isdisjoint(relative.parts):
         return Verdict(False, "inside a protected directory")
 
-    if resolved.name in PROTECTED_FILES:
+    if candidate.name in PROTECTED_FILES:
         return Verdict(False, "protected configuration file")
 
     inside_cache = is_inside_cache_dir(relative)
-    if not inside_cache and resolved.suffix in PROTECTED_SUFFIXES:
-        return Verdict(False, "looks like source code or configuration")
+    if not inside_cache and candidate.suffix in PROTECTED_SUFFIXES:
+        return Verdict(False, "protected file type")
 
     return Verdict(True, "eligible")
