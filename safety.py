@@ -1,4 +1,4 @@
-"""Safety rules for phone-cleaner.
+"""Safety rules for Filewise.
 
 Every deletion candidate must pass :func:`check_path`. The rules are
 deliberately conservative: a path must live inside an allowed root, must
@@ -22,9 +22,7 @@ from pathlib import Path
 
 HOME = Path.home().resolve()
 
-# v1 scope: the Termux home only. Shared storage is reachable through a
-# symlink inside home, but it is explicitly blocked below.
-ALLOWED_ROOTS: tuple[Path, ...] = (HOME,)
+# Each scan supplies one explicit root; the home remains the default root.
 
 # Directory names that are never deleted, wherever they appear.
 PROTECTED_NAMES = frozenset(
@@ -140,8 +138,20 @@ PROTECTED_SUFFIXES = frozenset(
         ".sqlite3-shm",
         ".sqlite3-wal",
         # images, fonts and media
+        ".aac",
         ".avif",
+        ".avi",
+        ".flac",
         ".gif",
+        ".heic",
+        ".heif",
+        ".m4a",
+        ".mkv",
+        ".mov",
+        ".mp3",
+        ".mp4",
+        ".mpeg",
+        ".mpg",
         ".ico",
         ".jpeg",
         ".jpg",
@@ -149,6 +159,8 @@ PROTECTED_SUFFIXES = frozenset(
         ".png",
         ".svg",
         ".ttf",
+        ".wav",
+        ".webm",
         ".webp",
         ".woff",
         ".woff2",
@@ -172,9 +184,10 @@ class Verdict:
     reason: str
 
 
-def is_inside_allowed_root(path: Path) -> bool:
-    """True when ``path`` (already resolved) lives under an allowed root."""
-    return any(path == root or root in path.parents for root in ALLOWED_ROOTS)
+def is_inside_allowed_root(path: Path, root: Path = HOME) -> bool:
+    """True when ``path`` (already resolved) lives under the selected root."""
+    root = root.resolve()
+    return path == root or root in path.parents
 
 
 def is_inside_cache_dir(relative: Path) -> bool:
@@ -199,7 +212,7 @@ def is_recent_temp_file(path: Path, now: float | None = None) -> bool:
     return current - mtime < RECENT_EXEMPTION_DAYS * 86_400
 
 
-def check_path(path: Path, deep: bool = True) -> Verdict:
+def check_path(path: Path, deep: bool = True, root: Path = HOME) -> Verdict:
     """Decide whether ``path`` is even eligible for deletion.
 
     Order matters:
@@ -215,14 +228,15 @@ def check_path(path: Path, deep: bool = True) -> Verdict:
     directory — e.g. a walk that prunes symlinked directories. Deletion
     must always use the default deep check.
     """
+    root = root.resolve()
     if path.is_symlink():
         return Verdict(False, "symlink: never followed or deleted")
 
     if deep:
         # A symlinked ancestor could otherwise redirect a deletion to a
         # path that only *looks* eligible. Refuse to walk through any.
-        for parent in path.parents:
-            if parent == HOME:
+        for parent in (path, *path.parents):
+            if parent == root:
                 break
             if parent.is_symlink():
                 return Verdict(False, "symlink in path: never followed")
@@ -230,16 +244,16 @@ def check_path(path: Path, deep: bool = True) -> Verdict:
     else:
         candidate = path
 
-    if not is_inside_allowed_root(candidate):
-        return Verdict(False, "outside allowed roots")
+    if not is_inside_allowed_root(candidate, root):
+        return Verdict(False, "outside selected root")
 
     try:
-        relative = candidate.relative_to(HOME)
+        relative = candidate.relative_to(root)
     except ValueError:  # exhausted by the root check, kept for clarity
-        return Verdict(False, "outside allowed roots")
+        return Verdict(False, "outside selected root")
 
     if not relative.parts:
-        return Verdict(False, "the home directory itself")
+        return Verdict(False, "the selected root itself")
 
     if not PROTECTED_NAMES.isdisjoint(relative.parts):
         return Verdict(False, "inside a protected directory")

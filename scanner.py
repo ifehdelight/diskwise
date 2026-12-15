@@ -96,6 +96,7 @@ def scan(
     Read-only: only statistics are collected. Errors are recorded and
     skipped rather than aborting the whole scan.
     """
+    root = Path(root).expanduser().resolve()
     current_time = time.time() if now is None else now
     stale_before = current_time - stale_age
     result = ScanResult(candidates={})
