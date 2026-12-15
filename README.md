@@ -1,39 +1,113 @@
 # Filewise
 
-A safety-first, standard-library file review and cleanup CLI. By default it
-scans the Termux home directory, but you can point it at any local folder that
-Python can access.
+Filewise helps you see what may be safe to clean in a folder. It groups known
+cache files and old temporary files, summarizes how much space they use, and
+shows large personal files separately so you can decide what is useful.
 
-## What it can do
+Filewise uses Python's standard library; it needs no extra Python packages.
 
-- Summarize reclaimable cache, stale temporary, and stale log files by priority.
-- Show large personal files for review without making them deletion candidates.
-- Report last-access and modification times where the filesystem provides them.
-  Access times may be approximate or unchanged when updates are disabled.
-- Export the scan as JSON for other tools.
-- Preview cleanup before any deletion.
+## 1. Install and open Filewise
 
-## Safety
-
-1. Scans one selected folder at a time. Shared storage or another folder can be
-   selected with `--path` if the operating system grants access.
-2. `clean` is a dry run unless `--apply` is passed, then it requires typing
-   `delete`.
-3. Only known cache content and stale `.tmp`/`.log` files are cleanup
-   candidates. Large personal files are review-only.
-4. Protected project, source, configuration, media, document, and database
-   files are not cleanup targets. Symlinks are never followed.
-5. Temp and log files modified in the last seven days are left alone.
-6. Every path is checked again immediately before deletion and must remain
-   inside the selected folder.
-7. Deletion attempts are logged to `~/.filewise.log`.
-
-## Usage
+In Termux, install Python and Git if you do not already have them:
 
 ```sh
-python3 cleaner.py scan                         # grouped report of Termux home
-python3 cleaner.py scan --path ~/storage/shared  # inspect Android shared files
-python3 cleaner.py scan --path ~/Downloads --json
-python3 cleaner.py clean --path ~/Downloads     # dry-run preview
-python3 cleaner.py clean --path ~/Downloads --apply
+pkg install python git
 ```
+
+Download the project and enter its folder:
+
+```sh
+git clone https://github.com/ifehdelight/filewise.git
+cd filewise
+```
+
+If you already downloaded Filewise, open a terminal in its folder instead.
+
+## 2. Scan a folder first
+
+Start with a read-only scan of your Termux home folder:
+
+```sh
+python cleaner.py scan
+```
+
+To inspect a different folder, add `--path`:
+
+```sh
+python cleaner.py scan --path "$HOME/Downloads"
+```
+
+On Android, to scan shared storage, grant Termux storage access when asked:
+
+```sh
+termux-setup-storage
+python cleaner.py scan --path "$HOME/storage/shared/Download"
+```
+
+You can also ask for JSON output or show only the largest cleanup candidates:
+
+```sh
+python cleaner.py scan --path "$HOME/Downloads" --json
+python cleaner.py scan --path "$HOME/Downloads" --top 10
+```
+
+On Windows, use `py cleaner.py ...` instead of `python cleaner.py`. For
+example:
+
+```powershell
+py cleaner.py scan --path "$HOME\Downloads"
+```
+
+## 3. Understand the report
+
+The report separates files into these groups:
+
+- **Python cache** and **app cache:** generated cache files that are usually
+  safe to recreate.
+- **Stale temporary files** and **stale logs:** `.tmp` and `.log` files that
+  have not changed in at least seven days.
+- **Large personal files:** shown for review only. Filewise never includes
+  these in the cleanup list.
+
+Each file includes its size and a last-access date when available. Some file
+systems do not update access dates, so treat them as a hint rather than proof
+that a file was opened recently.
+
+A scan does not change or delete anything.
+
+## 4. Preview, then clean if you choose
+
+Preview the cleanup candidates for a folder:
+
+```sh
+python cleaner.py clean --path "$HOME/Downloads"
+```
+
+This is a dry run. If you decide to remove the listed candidates, run:
+
+```sh
+python cleaner.py clean --path "$HOME/Downloads" --apply
+```
+
+Read the list and confirm the selected folder. Filewise then asks you to type
+`delete`. Only type it if you want to remove **all cleanup candidates in that
+folder**. The `--top` option only limits how many files are displayed; it does
+not limit what `--apply` removes.
+
+Every file is checked again before removal. Filewise only cleans recognized
+cache files and stale `.tmp`/`.log` files inside the folder you selected. It
+skips protected source, project, document, media, and database files, and does
+not follow symlinks. Deletion attempts are recorded in `~/.filewise.log`.
+
+## Common commands
+
+```sh
+python cleaner.py scan
+python cleaner.py scan --path "$HOME/storage/shared/Download"
+python cleaner.py scan --path "$HOME/Downloads" --json
+python cleaner.py clean --path "$HOME/Downloads"
+python cleaner.py clean --path "$HOME/Downloads" --apply
+```
+
+Use `python cleaner.py --help`, `python cleaner.py scan --help`, or
+`python cleaner.py clean --help` to see the available options.
