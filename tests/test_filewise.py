@@ -16,6 +16,7 @@ from tempfile import TemporaryDirectory
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import cleaner  # noqa: E402
+from safety import check_path  # noqa: E402
 from scanner import measure, scan  # noqa: E402
 
 
@@ -141,6 +142,60 @@ class SizeCommandTests(unittest.TestCase):
             code, out, _ = self.run_main(["size", str(target)])
             self.assertEqual(code, 0)
             self.assertIn("512 bytes", out)
+
+
+class PortabilityTests(unittest.TestCase):
+    """Case-insensitive filesystems (Windows/macOS) and stream encoding."""
+
+    def test_uppercase_protected_names_and_suffixes(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.assertFalse(check_path(root / "FILE.PY", root=root).safe)
+            self.assertFalse(check_path(root / "Photo.JPG", root=root).safe)
+            self.assertFalse(check_path(root / "License", root=root).safe)
+            self.assertFalse(
+                check_path(root / "Node_Modules" / "inner.bin", root=root).safe
+            )
+
+    def test_uppercase_cache_dir_is_still_a_cache(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.assertTrue(
+                check_path(root / ".CACHE" / "data.bin", root=root).safe
+            )
+            self.assertTrue(check_path(root / "keep.bin", root=root).safe)
+
+    def test_scanner_classifies_uppercase_pyc(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_file(root / "DATA.PYC", 10)
+            result = scan(root)
+            self.assertEqual(result.scanned_files, 1)
+            self.assertEqual(len(result.candidates.get("python-cache", [])), 1)
+
+    def test_configure_output_streams_reconfigures_real_streams(self) -> None:
+        from unittest.mock import patch
+
+        class FakeStream:
+            def __init__(self) -> None:
+                self.calls: list[dict] = []
+
+            def reconfigure(self, **kwargs) -> None:
+                self.calls.append(kwargs)
+
+        out, err = FakeStream(), FakeStream()
+        with patch.object(sys, "stdout", out), patch.object(sys, "stderr", err):
+            cleaner.configure_output_streams()
+        self.assertEqual(out.calls, [{"encoding": "utf-8", "errors": "replace"}])
+        self.assertEqual(err.calls, [{"encoding": "utf-8", "errors": "replace"}])
+
+    def test_configure_output_streams_tolerates_plain_streams(self) -> None:
+        from unittest.mock import patch
+
+        with patch.object(sys, "stdout", io.StringIO()), patch.object(
+            sys, "stderr", io.StringIO()
+        ):
+            cleaner.configure_output_streams()  # must not raise
 
 
 if __name__ == "__main__":

@@ -74,18 +74,19 @@ def _classify(
     relative: Path, path: Path, stale_before: float, mtime: float
 ) -> str | None:
     """Return the candidate category for ``path``, or ``None`` to ignore it."""
-    if PYTHON_CACHE_NAME in relative.parts or path.suffix == PYC_SUFFIX:
+    # Case-insensitive: Windows/macOS tools may produce "FILE.PYC" etc.
+    suffix = path.suffix.lower()
+    lowered_parts = {part.lower() for part in relative.parts}
+    if PYTHON_CACHE_NAME in lowered_parts or suffix == PYC_SUFFIX:
         return CATEGORY_PYTHON_CACHE
 
-    if HOME_CACHE_NAME in relative.parts:
+    if HOME_CACHE_NAME in lowered_parts:
         return CATEGORY_HOME_CACHE
 
-    if path.suffix in TEMP_SUFFIXES or path.suffix in LOG_SUFFIXES:
+    if suffix in TEMP_SUFFIXES or suffix in LOG_SUFFIXES:
         if mtime >= stale_before:
             return None  # recent files are exempt
-        return (
-            CATEGORY_TEMP if path.suffix in TEMP_SUFFIXES else CATEGORY_LOGS
-        )
+        return CATEGORY_TEMP if suffix in TEMP_SUFFIXES else CATEGORY_LOGS
 
     return None
 
@@ -130,7 +131,7 @@ def scan(
         dirnames[:] = sorted(
             name
             for name in dirnames
-            if name not in _SKIP_DIRS
+            if name.lower() not in _SKIP_DIRS
             and not (directory / name).is_symlink()
         )
 

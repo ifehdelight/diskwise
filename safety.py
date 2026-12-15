@@ -71,6 +71,11 @@ PROTECTED_FILES = frozenset(
     }
 )
 
+# Lower-cased copy for matching on case-insensitive filesystems
+# (Windows NTFS, default macOS APFS), where "LICENSE", "License" and
+# "license" are the same file.
+PROTECTED_FILES_LOWER = frozenset(name.lower() for name in PROTECTED_FILES)
+
 # File extensions that indicate source code, configuration, user data,
 # documents, web assets or live database files. They are protected outside
 # recognised cache directories.
@@ -192,7 +197,7 @@ def is_inside_allowed_root(path: Path, root: Path = HOME) -> bool:
 
 def is_inside_cache_dir(relative: Path) -> bool:
     """True when any component of ``relative`` names a cache directory."""
-    return not CACHE_DIR_NAMES.isdisjoint(relative.parts)
+    return not CACHE_DIR_NAMES.isdisjoint(part.lower() for part in relative.parts)
 
 
 def is_recent_temp_file(path: Path, now: float | None = None) -> bool:
@@ -255,14 +260,16 @@ def check_path(path: Path, deep: bool = True, root: Path = HOME) -> Verdict:
     if not relative.parts:
         return Verdict(False, "the selected root itself")
 
-    if not PROTECTED_NAMES.isdisjoint(relative.parts):
+    # Case-insensitive matching: Windows and default macOS filesystems do
+    # not preserve case, so "Node_Modules" must protect like "node_modules".
+    if not PROTECTED_NAMES.isdisjoint(part.lower() for part in relative.parts):
         return Verdict(False, "inside a protected directory")
 
-    if candidate.name in PROTECTED_FILES:
+    if candidate.name.lower() in PROTECTED_FILES_LOWER:
         return Verdict(False, "protected configuration file")
 
     inside_cache = is_inside_cache_dir(relative)
-    if not inside_cache and candidate.suffix in PROTECTED_SUFFIXES:
+    if not inside_cache and candidate.suffix.lower() in PROTECTED_SUFFIXES:
         return Verdict(False, "protected file type")
 
     return Verdict(True, "eligible")

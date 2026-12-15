@@ -15,8 +15,8 @@ Rules for this work:
 
 | # | Chunk | Status |
 |---|-------|--------|
-| 0 | Progress tracking (`docs/PROGRESS.md`) | In progress |
-| 1 | Portability hardening: UTF-8 output, case-insensitive protection, broken-pipe guard | Pending |
+| 0 | Progress tracking (`docs/PROGRESS.md`) | Completed (`c059f50`, pushed) |
+| 1 | Portability hardening: UTF-8 output, case-insensitive protection, broken-pipe guard | Completed (this commit) |
 | 2 | Packaging: `pyproject.toml`, `filewise` console script, `--version`, `LICENSE` (MIT) | Pending |
 | 3 | CI: GitHub Actions matrix (Ubuntu/macOS/Windows × Python 3.10–3.13) | Pending |
 | 4 | Per-OS documentation (install + usage for Windows/macOS/Linux/Termux) | Pending |

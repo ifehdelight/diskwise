@@ -398,14 +398,36 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def configure_output_streams() -> None:
+    """Best-effort UTF-8 output streams.
+
+    Windows consoles default to a legacy code page (e.g. cp1252), which
+    cannot encode characters such as "·" used in reports. Redirected or
+    replaced streams (pipes, test doubles) may not support reconfiguring;
+    those are left untouched.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is None:
+            continue
+        try:
+            reconfigure(encoding="utf-8", errors="replace")
+        except (OSError, ValueError):
+            pass
+
+
 def main(argv: list[str] | None = None) -> int:
+    configure_output_streams()
     parser = build_parser()
     args = parser.parse_args(argv)
     try:
         return args.func(args)
     except BrokenPipeError:
         # Downstream reader (e.g. `| head`) closed early; exit quietly.
-        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        try:
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        except OSError:
+            pass  # not fatal; the process is exiting anyway
         return 0
 
 
