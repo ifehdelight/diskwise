@@ -7,6 +7,8 @@ gate (:mod:`safety`) decides later whether a candidate may actually go.
 
 from __future__ import annotations
 
+import heapq
+import itertools
 import os
 import stat as stat_module
 import time
@@ -55,6 +57,11 @@ class ScanResult:
     large_files: list[FileEntry] = field(default_factory=list)
     reviewed_files: list[FileEntry] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
+    # Totals for the regular files this walk actually visited. Protected
+    # directories are pruned, so this is not a full folder size — use
+    # measure() for an honest total.
+    scanned_bytes: int = 0
+    scanned_files: int = 0
 
     def category_size(self, category: str) -> int:
         return sum(entry.size for entry in self.candidates.get(category, ()))
@@ -146,6 +153,9 @@ def scan(
             if stat_module.S_ISLNK(stat.st_mode):
                 continue
 
+            result.scanned_bytes += stat.st_size
+            result.scanned_files += 1
+
             relative = path.relative_to(root)
             category = _classify(relative, path, stale_before, stat.st_mtime)
             entry = FileEntry(
@@ -167,3 +177,118 @@ def scan(
         item for item in reviewed if item.size >= large_min_bytes
     ][:large_limit]
     return result
+
+
+@dataclass
+class SubfolderTotal:
+    """Aggregated size of everything under one immediate subfolder."""
+
+    name: str
+    size: int = 0
+    file_count: int = 0
+
+
+@dataclass
+class SizeReport:
+    """A size-only measurement of a file or folder. Read-only."""
+
+    root: Path
+    total_bytes: int = 0
+    file_count: int = 0
+    dir_count: int = 0
+    largest: list[FileEntry] = field(default_factory=list)
+    subfolders: list[SubfolderTotal] = field(default_factory=list)
+    errors: list[str] = field(default_factory=list)
+
+
+def measure(root: Path, *, top: int = 10) -> SizeReport:
+    """Measure the apparent size of ``root`` (a file or folder).
+
+    Unlike :func:`scan`, this is a pure size report: it counts everything
+    reachable under the root — including protected directories such as
+    ``.git`` or ``node_modules`` — because the deletion safety rules govern
+    *removing* files, not *measuring* them. Symlinked directories are never
+    descended into (their targets are not double-counted); a symlink itself
+    contributes only its own ``lstat`` size. Unreadable paths are recorded
+    in ``errors`` and skipped rather than aborting the measurement.
+    """
+    root = Path(root).expanduser().resolve()
+    report = SizeReport(root=root)
+
+    try:
+        root_stat = root.stat()
+    except OSError as exc:
+        report.errors.append(f"{root}: {exc}")
+        return report
+
+    if not stat_module.S_ISDIR(root_stat.st_mode):
+        entry = FileEntry(
+            root, root_stat.st_size, root_stat.st_mtime, root_stat.st_atime, ""
+        )
+        report.total_bytes = entry.size
+        report.file_count = 1
+        if top > 0:
+            report.largest = [entry]
+        return report
+
+    # Min-heap of the largest files seen so far, bounded by ``top`` so a
+    # huge folder does not need a list of every file in memory.
+    heap: list[tuple[int, int, FileEntry]] = []
+    counter = itertools.count()
+
+    def consider(entry: FileEntry) -> None:
+        if top <= 0:
+            return
+        item = (entry.size, next(counter), entry)
+        if len(heap) < top:
+            heapq.heappush(heap, item)
+        elif entry.size > heap[0][0]:
+            heapq.heapreplace(heap, item)
+
+    subfolder_map: dict[str, SubfolderTotal] = {}
+
+    def on_error(error: OSError) -> None:
+        report.errors.append(f"{error.filename}: {error.strerror or error}")
+
+    for dirpath, dirnames, filenames in os.walk(
+        root, topdown=True, onerror=on_error, followlinks=False
+    ):
+        directory = Path(dirpath)
+        if directory != root:
+            report.dir_count += 1
+
+        # Never descend into symlinked directories; everything else counts.
+        dirnames[:] = [
+            name for name in dirnames if not (directory / name).is_symlink()
+        ]
+
+        for filename in filenames:
+            path = directory / filename
+            try:
+                stat = path.stat(follow_symlinks=False)
+            except OSError as exc:
+                report.errors.append(f"{path}: {exc}")
+                continue
+
+            report.total_bytes += stat.st_size
+            report.file_count += 1
+
+            relative = path.relative_to(root)
+            key = relative.parts[0] if len(relative.parts) > 1 else "."
+            sub = subfolder_map.setdefault(key, SubfolderTotal(name=key))
+            sub.size += stat.st_size
+            sub.file_count += 1
+
+            consider(
+                FileEntry(
+                    path, stat.st_size, stat.st_mtime, stat.st_atime, ""
+                )
+            )
+
+    report.largest = sorted(
+        (entry for _, _, entry in heap), key=lambda item: item.size, reverse=True
+    )
+    report.subfolders = sorted(
+        subfolder_map.values(), key=lambda sub: sub.size, reverse=True
+    )
+    return report

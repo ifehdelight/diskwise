@@ -22,6 +22,7 @@ from scanner import (
     CATEGORY_PYTHON_CACHE,
     CATEGORY_TEMP,
     ScanResult,
+    measure,
     scan,
 )
 
@@ -81,6 +82,12 @@ def print_summary(
 ) -> None:
     total = sum(item["size"] for item in files)
     print(f"Folder: {root}")
+    if result.scanned_files:
+        print(
+            f"Scanned files: {result.scanned_files}, "
+            f"{format_size(result.scanned_bytes)} "
+            f"(protected folders excluded; use 'size' for the full total)"
+        )
     print(f"Cleanup opportunities: {len(files)} file(s), {format_size(total)} reclaimable")
     print("Priority groups:")
     labels = {
@@ -185,6 +192,8 @@ def cmd_scan(args: argparse.Namespace) -> int:
                 "root": str(root),
                 "candidate_count": len(files),
                 "reclaimable_bytes": sum(item["size"] for item in files),
+                "scanned_bytes": result.scanned_bytes,
+                "scanned_file_count": result.scanned_files,
                 "review_only_count": len(result.reviewed_files),
                 "access_time_note": "Last-access data may be approximate or unchanged on filesystems that disable access-time updates.",
             },
@@ -193,12 +202,79 @@ def cmd_scan(args: argparse.Namespace) -> int:
                 for category, entries in result.candidates.items()
             },
             "review_only_large_files": [entry_record(entry, root) for entry in result.reviewed_files],
+            "largest_files": [entry_record(entry, root) for entry in result.large_files],
             "errors": result.errors,
         }
         print(json.dumps(report, indent=2))
         return 0
 
     print_summary(result, files, args.top, root)
+    return 0
+
+
+def cmd_size(args: argparse.Namespace) -> int:
+    if args.top < 0:
+        print("--top must be zero or greater", file=sys.stderr)
+        return 2
+
+    root = Path(args.path).expanduser()
+    if not root.exists():
+        print(f"Path does not exist: {root}", file=sys.stderr)
+        return 2
+    root = root.resolve()
+
+    report = measure(root, top=args.top)
+
+    if args.json:
+        payload = {
+            "root": str(root),
+            "total_bytes": report.total_bytes,
+            "total_human": format_size(report.total_bytes),
+            "file_count": report.file_count,
+            "dir_count": report.dir_count,
+            "skipped_count": len(report.errors),
+            "errors": report.errors,
+            "largest_files": [entry_record(entry, root) for entry in report.largest],
+            "subfolders": [
+                {
+                    "name": sub.name,
+                    "size": sub.size,
+                    "size_human": format_size(sub.size),
+                    "file_count": sub.file_count,
+                }
+                for sub in report.subfolders
+            ],
+        }
+        print(json.dumps(payload, indent=2))
+        return 0
+
+    print(f"Folder: {root}")
+    print(
+        f"Total size: {format_size(report.total_bytes)} "
+        f"({report.total_bytes:,} bytes)"
+    )
+    print(
+        f"Files: {report.file_count:,} · Folders: {report.dir_count:,}"
+        + (f" · Skipped: {len(report.errors)}" if report.errors else "")
+    )
+
+    if report.largest:
+        print(f"\nLargest files (top {len(report.largest)}):")
+        for entry in report.largest:
+            relative = entry.path.relative_to(root)
+            print(f"  {format_size(entry.size):>8}  {relative}")
+
+    if report.subfolders:
+        print("\nBy subfolder:")
+        for sub in report.subfolders:
+            label = "(this folder)" if sub.name == "." else f"{sub.name}/"
+            print(
+                f"  {format_size(sub.size):>8}  {label}"
+                f"  ({sub.file_count:,} file(s))"
+            )
+
+    if len(report.errors) > 1:
+        print(f"\n{len(report.errors)} path(s) could not be read; see --json for details.")
     return 0
 
 
@@ -246,7 +322,7 @@ def cmd_clean(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="filewise",
-        description="Review files and safely clean eligible caches under a selected folder.",
+        description="Measure folder sizes and safely clean eligible caches under a selected folder.",
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
@@ -271,6 +347,31 @@ def build_parser() -> argparse.ArgumentParser:
         help="folder to inspect (default: Termux home)",
     )
     scan.set_defaults(func=cmd_scan)
+
+    size = subparsers.add_parser(
+        "size",
+        help="report the total size of a file or folder (read-only)",
+    )
+    size.add_argument(
+        "path",
+        nargs="?",
+        default=str(HOME),
+        metavar="PATH",
+        help="file or folder to measure (default: Termux home)",
+    )
+    size.add_argument(
+        "--top",
+        type=int,
+        metavar="N",
+        default=10,
+        help="how many of the largest files to list (default: 10)",
+    )
+    size.add_argument(
+        "--json",
+        action="store_true",
+        help="output machine-readable JSON",
+    )
+    size.set_defaults(func=cmd_size)
 
     clean = subparsers.add_parser(
         "clean",

@@ -2,7 +2,8 @@
 
 Filewise helps you see what may be safe to clean in a folder. It groups known
 cache files and old temporary files, summarizes how much space they use, and
-shows large personal files separately so you can decide what is useful.
+shows large personal files separately so you can decide what is useful. It can
+also measure the total size of any file or folder.
 
 Filewise uses Python's standard library; it needs no extra Python packages.
 
@@ -50,6 +51,38 @@ You can also ask for JSON output or show only the largest cleanup candidates:
 python cleaner.py scan --path "$HOME/Downloads" --json
 python cleaner.py scan --path "$HOME/Downloads" --top 10
 ```
+
+### Measure a folder's total size
+
+To see how much space a folder (or a single file) uses in total, use `size`
+with the path as a positional argument:
+
+```sh
+python cleaner.py size "$HOME/storage/shared/Download"
+python cleaner.py size "$HOME/Downloads" --top 20
+python cleaner.py size "$HOME/Downloads" --json
+```
+
+Example output:
+
+```
+Folder: /storage/emulated/0/Download
+Total size: 2.34GB (2,513,904,123 bytes)
+Files: 1,248 · Folders: 86
+
+Largest files (top 10):
+   842.0MB  video.mp4
+   ...
+
+By subfolder:
+   1.20GB  Photos/  (412 file(s))
+   ...
+```
+
+`size` counts every file under the path (the sum of the files' own sizes),
+does not follow symlinked folders, and reports anything it could not read as
+`Skipped`. It never modifies or deletes anything. Run without a path to
+measure your Termux home folder.
 
 On Windows, use `py cleaner.py ...` instead of `python cleaner.py`. For
 example:
@@ -103,11 +136,20 @@ not follow symlinks. Deletion attempts are recorded in `~/.filewise.log`.
 
 ```sh
 python cleaner.py scan
+python cleaner.py size "$HOME/storage/shared/Download"
+python cleaner.py size "$HOME/Downloads" --top 20
 python cleaner.py scan --path "$HOME/storage/shared/Download"
 python cleaner.py scan --path "$HOME/Downloads" --json
 python cleaner.py clean --path "$HOME/Downloads"
 python cleaner.py clean --path "$HOME/Downloads" --apply
 ```
 
-Use `python cleaner.py --help`, `python cleaner.py scan --help`, or
-`python cleaner.py clean --help` to see the available options.
+Use `python cleaner.py --help`, `python cleaner.py scan --help`,
+`python cleaner.py size --help`, or `python cleaner.py clean --help` to see
+the available options.
+
+## Running the tests
+
+```sh
+python3 -m unittest discover -s tests -v
+```
