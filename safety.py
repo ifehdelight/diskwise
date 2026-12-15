@@ -57,6 +57,7 @@ PROTECTED_FILES = frozenset(
         ".lesshst",
         ".npmignore",
         ".phone-cleaner.log",
+        ".filewise.log",
         ".profile",
         ".python_history",
         ".tmux.conf",

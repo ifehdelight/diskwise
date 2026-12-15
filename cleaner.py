@@ -1,4 +1,4 @@
-"""phone-cleaner — safe, stdlib-only cleanup CLI for Termux.
+"""Filewise — safe, stdlib-only file analysis and cleanup CLI for Termux.
 
 v1 scope: Termux home directories and caches only.
 Safety: read-only reporting by default. ``clean --apply`` re-runs the
@@ -15,9 +15,17 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-from safety import HOME, PROTECTED_NAMES, check_path, is_recent_temp_file
+from safety import HOME, check_path, is_recent_temp_file
+from scanner import (
+    CATEGORY_HOME_CACHE,
+    CATEGORY_LOGS,
+    CATEGORY_PYTHON_CACHE,
+    CATEGORY_TEMP,
+    ScanResult,
+    scan,
+)
 
-DELETE_LOG = HOME / ".phone-cleaner.log"
+DELETE_LOG = HOME / ".filewise.log"
 CONFIRMATION_WORD = "delete"
 
 
@@ -37,48 +45,63 @@ def log_line(verb: str, relative: str, detail: str = "") -> str:
     return f"{stamp} {verb} {relative}{suffix}\n"
 
 
-def scan_files() -> list[dict]:
-    """Walk HOME and return eligible files with metadata."""
-    results: list[dict] = []
-    for root, dirs, files in os.walk(HOME):
-        root_path = Path(root)
+def scan_files() -> ScanResult:
+    """Collect safe cleanup candidates and separate review-only findings."""
+    return scan(HOME)
 
-        # Prune symlinked and protected directories: nothing below them can
-        # ever be eligible, and some (node_modules) are slow to walk.
-        dirs[:] = [
-            name
-            for name in dirs
-            if name not in PROTECTED_NAMES and not (root_path / name).is_symlink()
-        ]
 
-        for name in files:
-            path = root_path / name
-            try:
-                # The walk prunes symlinked directories, so every ancestor
-                # is a real directory and the shallow check is sufficient.
-                # Deletion re-verifies with the full deep check.
-                verdict = check_path(path, deep=False)
-            except OSError:
-                # Skip files we cannot inspect.
-                continue
+def entry_record(entry) -> dict:
+    """Convert a scan entry to an explicit, human-readable record."""
+    return {
+        "path": str(entry.path),
+        "relative": str(entry.path.relative_to(HOME)),
+        "size": entry.size,
+        "size_human": format_size(entry.size),
+        "category": entry.category,
+        "last_accessed": datetime.fromtimestamp(entry.atime, timezone.utc).isoformat(),
+        "last_modified": datetime.fromtimestamp(entry.mtime, timezone.utc).isoformat(),
+    }
 
-            if not verdict.safe or is_recent_temp_file(path):
-                continue
 
-            try:
-                size = path.stat().st_size
-            except OSError:
-                continue
+def candidate_records(result: ScanResult) -> list[dict]:
+    """Flatten candidates in priority order; review-only files stay separate."""
+    order = (CATEGORY_PYTHON_CACHE, CATEGORY_HOME_CACHE, CATEGORY_TEMP, CATEGORY_LOGS)
+    records = []
+    for category in order:
+        entries = sorted(
+            result.candidates.get(category, ()),
+            key=lambda entry: (entry.atime, -entry.size),
+        )
+        records.extend(entry_record(entry) for entry in entries)
+    return records
 
-            results.append(
-                {
-                    "path": str(path),
-                    "relative": str(path.relative_to(HOME)),
-                    "size": size,
-                    "size_human": format_size(size),
-                }
-            )
-    return results
+
+def print_summary(result: ScanResult, files: list[dict], limit: int | None) -> None:
+    total = sum(item["size"] for item in files)
+    print(f"Cleanup opportunities: {len(files)} file(s), {format_size(total)} reclaimable")
+    print("Priority groups:")
+    labels = {
+        CATEGORY_PYTHON_CACHE: "High · Python cache",
+        CATEGORY_HOME_CACHE: "High · app cache",
+        CATEGORY_TEMP: "Medium · stale temporary files",
+        CATEGORY_LOGS: "Medium · stale logs",
+    }
+    for category, label in labels.items():
+        items = result.candidates.get(category, ())
+        size = sum(item.size for item in items)
+        if items:
+            print(f"  {label}: {len(items)} file(s), {format_size(size)}")
+    if files:
+        preview(files, "Safe candidates", limit)
+
+    if result.reviewed_files:
+        print("\nReview separately · large personal files (never auto-deleted):")
+        for entry in result.reviewed_files:
+            accessed = datetime.fromtimestamp(entry.atime, timezone.utc).astimezone().strftime("%Y-%m-%d")
+            print(f"  {format_size(entry.size):>8}  {entry.path.relative_to(HOME)}  · last accessed {accessed}")
+        print("  Last-access dates depend on Android filesystem support and may be approximate.")
+    if result.errors:
+        print(f"\nCould not inspect {len(result.errors)} path(s).")
 
 
 def delete_files(files: list[dict]) -> tuple[int, int, int]:
@@ -128,7 +151,8 @@ def preview(files: list[dict], header: str, limit: int | None) -> None:
         shown = sorted(files, key=lambda f: f["size"], reverse=True)[:limit]
 
     for f in shown:
-        print(f"  {f['size_human']:>8}  {f['relative']}")
+        accessed = f["last_accessed"][:10]
+        print(f"  {f['size_human']:>8}  {f['relative']}  · last accessed {accessed}")
 
     if len(shown) < len(files):
         hidden_size = total - sum(f["size"] for f in shown)
@@ -138,22 +162,34 @@ def preview(files: list[dict], header: str, limit: int | None) -> None:
 
 
 def cmd_scan(args: argparse.Namespace) -> int:
-    files = scan_files()
+    result = scan_files()
+    files = candidate_records(result)
 
     if args.json:
-        print(json.dumps(files, indent=2))
+        report = {
+            "summary": {
+                "candidate_count": len(files),
+                "reclaimable_bytes": sum(item["size"] for item in files),
+                "review_only_count": len(result.reviewed_files),
+                "access_time_note": "Last-access data may be approximate or unchanged on filesystems that disable access-time updates.",
+            },
+            "priority_groups": {
+                category: [entry_record(entry) for entry in entries]
+                for category, entries in result.candidates.items()
+            },
+            "review_only_large_files": [entry_record(entry) for entry in result.reviewed_files],
+            "errors": result.errors,
+        }
+        print(json.dumps(report, indent=2))
         return 0
 
-    if not files:
-        print("No reclaimable files found.")
-        return 0
-
-    preview(files, "Found", args.top)
+    print_summary(result, files, args.top)
     return 0
 
 
 def cmd_clean(args: argparse.Namespace) -> int:
-    files = scan_files()
+    result = scan_files()
+    files = candidate_records(result)
 
     if not files:
         print("Nothing to clean.")
@@ -190,8 +226,8 @@ def cmd_clean(args: argparse.Namespace) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="cleaner.py",
-        description="Inspect and clean caches/temp files under the Termux home.",
+        prog="filewise",
+        description="Review files and safely clean eligible caches under the Termux home.",
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 

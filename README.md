@@ -1,52 +1,37 @@
-# phone-cleaner
+# Filewise
 
-A small, safety-first cleanup tool for a Termux (Android) home directory.
-Written in plain Python 3 with **no third-party dependencies**, because disk
-space is exactly what this project is trying to recover.
+A safety-first, standard-library file review and cleanup tool for Termux. It
+shows safe cleanup opportunities separately from personal files that need a
+human decision.
 
-## Goal
+## What it can do
 
-Find reclaimable space under the Termux home (`__pycache__`, caches, stale
-temp/log files, empty directories) and delete it safely, with a clear report
-of what will go before anything is removed.
+- Summarize reclaimable cache, stale temporary, and stale log files by priority.
+- Show large personal files for review without making them deletion candidates.
+- Report last-access and modification times where Android provides them. Access
+  times may be approximate or unchanged when the filesystem disables updates.
+- Export the scan as JSON for other tools.
+- Preview cleanup before any deletion.
 
-## Scope (v1)
+## Safety
 
-- **Only** the Termux home and its caches.
-- Shared storage (`~/storage/shared`, `Download`, `DCIM`) is out of scope
-  until the safety model is proven.
-
-## Safety rules
-
-1. **Dry-run by default.** `clean` without `--apply` never deletes anything.
-2. **Typed confirmation.** `clean --apply` asks you to type `delete`.
-3. **Deletion log.** Every attempt is appended to `~/.phone-cleaner.log`.
-4. **Protected paths.** `.git`, source files, configuration (including
-   `.env`), project metadata and licenses, web assets, shell history, live
-   SQLite `-wal`/`-shm`/`-journal` files and virtualenvs are never deleted.
-   Symlinks are never followed or deleted through.
-5. **Recent files exempt.** Temp/log files modified in the last 7 days are
-   left alone — they may still be in active use by a running program.
-6. **Re-check before unlink.** Every path passes the safety gate again
-   immediately before deletion, after the scan.
+1. Scans only the Termux home directory. Shared storage is out of scope.
+2. `clean` is a dry run unless `--apply` is passed, then it requires typing
+   `delete`.
+3. Only known cache content and stale `.tmp`/`.log` files are cleanup
+   candidates. Large personal files are review-only.
+4. Protected project, source, configuration, media, document, and database
+   files are not cleanup targets. Symlinks are never followed.
+5. Temp and log files modified in the last seven days are left alone.
+6. Every path passes the safety check again immediately before deletion.
+7. Deletion attempts are logged to `~/.filewise.log`.
 
 ## Usage
 
-```bash
-python3 cleaner.py scan                 # report reclaimable space (read-only)
-python3 cleaner.py scan --json          # machine-readable report
-python3 cleaner.py scan --top 10        # only the 10 largest files
+```sh
+python3 cleaner.py scan                 # grouped report and large-file review
+python3 cleaner.py scan --json          # machine-readable summary
+python3 cleaner.py scan --top 10        # largest safe candidates
 python3 cleaner.py clean                # dry-run preview
-python3 cleaner.py clean --apply        # delete after typing 'delete'
+python3 cleaner.py clean --apply        # delete after typed confirmation
 ```
-
-## Status
-
-- Step 1 complete: CLI skeleton, docs, local git repository.
-- Step 2 complete: `safety.py` guards (allowed roots, protected paths,
-  symlink rejection) with a demo verification pass.
-- Step 3 complete: `scan` reports reclaimable files (text or `--json`).
-- Step 5 complete: `clean` dry-run preview.
-- Step 6 complete: `clean --apply` deletes after typed confirmation and
-  logs every attempt to `~/.phone-cleaner.log`.
-- Next: prune cache directories that deletion leaves empty.

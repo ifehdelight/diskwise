@@ -1,4 +1,4 @@
-"""Read-only scanning for phone-cleaner.
+"""Read-only scanning for Filewise.
 
 Walks the Termux home once, classifying files into deletion *candidates*
 and report-only findings. Nothing is deleted or modified here; the safety
@@ -8,6 +8,7 @@ gate (:mod:`safety`) decides later whether a candidate may actually go.
 from __future__ import annotations
 
 import os
+import stat as stat_module
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -41,6 +42,7 @@ class FileEntry:
     path: Path
     size: int
     mtime: float
+    atime: float
     category: str
 
 
@@ -51,6 +53,7 @@ class ScanResult:
     candidates: dict[str, list[FileEntry]] = field(default_factory=dict)
     empty_dirs: list[Path] = field(default_factory=list)
     large_files: list[FileEntry] = field(default_factory=list)
+    reviewed_files: list[FileEntry] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
 
     def category_size(self, category: str) -> int:
@@ -60,7 +63,9 @@ class ScanResult:
         return sum(self.category_size(name) for name in self.candidates)
 
 
-def _classify(relative: Path, path: Path, stale_before: float) -> str | None:
+def _classify(
+    relative: Path, path: Path, stale_before: float, mtime: float
+) -> str | None:
     """Return the candidate category for ``path``, or ``None`` to ignore it."""
     if PYTHON_CACHE_NAME in relative.parts or path.suffix == PYC_SUFFIX:
         return CATEGORY_PYTHON_CACHE
@@ -69,10 +74,6 @@ def _classify(relative: Path, path: Path, stale_before: float) -> str | None:
         return CATEGORY_HOME_CACHE
 
     if path.suffix in TEMP_SUFFIXES or path.suffix in LOG_SUFFIXES:
-        try:
-            mtime = path.stat().st_mtime
-        except OSError:
-            return None
         if mtime >= stale_before:
             return None  # recent files are exempt
         return (
@@ -99,6 +100,7 @@ def scan(
     stale_before = current_time - stale_age
     result = ScanResult(candidates={})
     large: list[FileEntry] = []
+    reviewed: list[FileEntry] = []
 
     def on_error(error: OSError) -> None:
         result.errors.append(
@@ -135,22 +137,32 @@ def scan(
 
         for filename in sorted(filenames):
             path = directory / filename
-            if path.is_symlink():
-                continue
             try:
-                stat = path.stat()
+                stat = path.stat(follow_symlinks=False)
             except OSError as exc:
                 result.errors.append(f"{path}: {exc}")
                 continue
+            if stat_module.S_ISLNK(stat.st_mode):
+                continue
 
             relative = path.relative_to(root)
-            category = _classify(relative, path, stale_before)
-            entry = FileEntry(path, stat.st_size, stat.st_mtime, category or "")
+            category = _classify(relative, path, stale_before, stat.st_mtime)
+            entry = FileEntry(
+                path, stat.st_size, stat.st_mtime, stat.st_atime, category or ""
+            )
             if category:
                 result.candidates.setdefault(category, []).append(entry)
+            else:
+                reviewed.append(entry)
             if stat.st_size >= large_min_bytes:
                 large.append(entry)
 
     large.sort(key=lambda item: item.size, reverse=True)
     result.large_files = large[:large_limit]
+    # Access times are best-effort: Android filesystems may disable updates.
+    # Large personal files are surfaced for review, never as cleanup targets.
+    reviewed.sort(key=lambda item: (item.atime, -item.size))
+    result.reviewed_files = [
+        item for item in reviewed if item.size >= large_min_bytes
+    ][:large_limit]
     return result
