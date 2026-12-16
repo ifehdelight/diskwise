@@ -16,8 +16,8 @@ Rules for this work:
 | # | Chunk | Status |
 |---|-------|--------|
 | 0 | Progress tracking (`docs/PROGRESS.md`) | Completed (`c059f50`, pushed) |
-| 1 | Portability hardening: UTF-8 output, case-insensitive protection, broken-pipe guard | Completed (this commit) |
-| 2 | Packaging: `pyproject.toml`, `filewise` console script, `--version`, `LICENSE` (MIT) | Pending |
+| 1 | Portability hardening: UTF-8 output, case-insensitive protection, broken-pipe guard | Completed (`b29958e`, pushed) |
+| 2 | Packaging: `pyproject.toml`, `filewise` console script, `--version`, `LICENSE` (MIT) | Completed (this commit) |
 | 3 | CI: GitHub Actions matrix (Ubuntu/macOS/Windows × Python 3.10–3.13) | Pending |
 | 4 | Per-OS documentation (install + usage for Windows/macOS/Linux/Termux) | Pending |
 | 5 | Empty-folder reporting in `scan` (cleaning deferred) | Pending |
@@ -34,3 +34,7 @@ Rules for this work:
 - Distribution via pip/pipx, not standalone binaries.
 - Empty folders: report first, cleaning only as a later fast follow.
 - PyPI publishing: deferred; needs explicit approval later.
+- Chunk 2 note: a local `pip install .` could not run in the Termux
+  environment (PyPI/apt unreachable, setuptools absent). Verified locally:
+  TOML parse and the `--version` unit test. The real install is verified
+  by CI in Chunk 3.

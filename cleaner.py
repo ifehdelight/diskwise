@@ -28,6 +28,7 @@ from scanner import (
 
 DELETE_LOG = HOME / ".filewise.log"
 CONFIRMATION_WORD = "delete"
+__version__ = "0.2.0"
 
 
 def format_size(bytes_: int) -> str:
@@ -323,6 +324,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="filewise",
         description="Measure folder sizes and safely clean eligible caches under a selected folder.",
+    )
+    parser.add_argument(
+        "--version",
+        action="version",
+        version=f"filewise {__version__}",
+        help="show the Filewise version and exit",
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 

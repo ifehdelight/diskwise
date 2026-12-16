@@ -198,5 +198,14 @@ class PortabilityTests(unittest.TestCase):
             cleaner.configure_output_streams()  # must not raise
 
 
+class VersionTests(unittest.TestCase):
+    def test_version_flag(self) -> None:
+        out = io.StringIO()
+        with redirect_stdout(out), self.assertRaises(SystemExit) as ctx:
+            cleaner.main(["--version"])
+        self.assertEqual(ctx.exception.code, 0)
+        self.assertEqual(out.getvalue().strip(), f"filewise {cleaner.__version__}")
+
+
 if __name__ == "__main__":
     unittest.main()
