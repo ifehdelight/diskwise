@@ -18,8 +18,8 @@ Rules for this work:
 | 0 | Progress tracking (`docs/PROGRESS.md`) | Completed (`c059f50`, pushed) |
 | 1 | Portability hardening: UTF-8 output, case-insensitive protection, broken-pipe guard | Completed (`b29958e`, pushed) |
 | 2 | Packaging: `pyproject.toml`, `filewise` console script, `--version`, `LICENSE` (MIT) | Completed (`1fb454f`, pushed) |
-| 3 | CI: GitHub Actions matrix (Ubuntu/macOS/Windows × Python 3.10–3.13) | Completed (`358f102`, pushed; macOS fix in this commit) |
-| 4 | Per-OS documentation (install + usage for Windows/macOS/Linux/Termux) | Pending |
+| 3 | CI: GitHub Actions matrix (Ubuntu/macOS/Windows × Python 3.10–3.13) | Completed (`9850f4d`, pushed; macOS fix verified) |
+| 4 | Per-OS documentation (install + usage for Windows/macOS/Linux/Termux) | Completed (this commit) |
 | 5 | Empty-folder reporting in `scan` (cleaning deferred) | Pending |
 | 6 | `size --depth` and `--min-size` | Pending |
 

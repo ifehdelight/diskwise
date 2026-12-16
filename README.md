@@ -7,60 +7,84 @@ also measure the total size of any file or folder.
 
 Filewise uses Python's standard library; it needs no extra Python packages.
 
-## 1. Install and open Filewise
+---
 
-In Termux, install Python and Git if you do not already have them:
+## Quick start by platform
 
-```sh
-pkg install python git
-```
+### Linux / macOS
 
-Download the project and enter its folder:
+```bash
+# Install Python 3.10+ if not present
+# Ubuntu/Debian: sudo apt install python3 python3-venv
+# Fedora:        sudo dnf install python3
+# macOS:         brew install python   # or use the python.org installer
 
-```sh
 git clone https://github.com/ifehdelight/filewise.git
 cd filewise
+
+# Run directly from the repo (no install needed):
+python3 cleaner.py --help
+
+# Or install globally/user-wide (adds `filewise` to PATH):
+pip install --user .
+filewise --help
 ```
 
-If you already downloaded Filewise, open a terminal in its folder instead.
+### Windows
 
-## 2. Scan a folder first
+```powershell
+# Install Python 3.10+ from https://python.org/downloads (check "Add to PATH")
+# or: winget install Python.Python.3.12
 
-Start with a read-only scan of your Termux home folder:
+git clone https://github.com/ifehdelight/filewise.git
+cd filewise
 
-```sh
-python cleaner.py scan
+# Run directly:
+py cleaner.py --help
+
+# Or install globally/user-wide (adds `filewise` to PATH):
+py -m pip install --user .
+filewise --help
 ```
 
-To inspect a different folder, add `--path`:
+> **Windows path length limit:** paths longer than 260 characters may fail
+> unless *Enable Win32 long paths* is set in Group Policy or the registry
+> (`HKLM\SYSTEM\CurrentControlSet\Control\FileSystem\LongPathsEnabled = 1`).
+> Filewise cannot bypass this OS limitation.
 
-```sh
-python cleaner.py scan --path "$HOME/Downloads"
+### Termux (Android)
+
+```bash
+pkg install python git
+termux-setup-storage        # optional; grants access to shared storage
+git clone https://github.com/ifehdelight/filewise.git
+cd filewise
+python cleaner.py --help
 ```
 
-On Android, to scan shared storage, grant Termux storage access when asked:
+---
 
-```sh
-termux-setup-storage
-python cleaner.py scan --path "$HOME/storage/shared/Download"
+## 1. Measure a folder's total size
+
+`size` reports the sum of every file's apparent size (`st_size`), file/folder
+counts, the largest files, and per-subfolder totals. It is **read-only** and
+never modifies anything.
+
+```bash
+# Linux/macOS/Termux
+filewise size ~/Downloads
+filewise size ~/Downloads --top 20 --json
+
+# Windows (PowerShell)
+filewise size "$HOME\Downloads"
+filewise size "$HOME\Downloads" --top 20 --json
 ```
 
-You can also ask for JSON output or show only the largest cleanup candidates:
+Run without a path to measure the default folder (Termux home on Android,
+`$HOME` elsewhere):
 
-```sh
-python cleaner.py scan --path "$HOME/Downloads" --json
-python cleaner.py scan --path "$HOME/Downloads" --top 10
-```
-
-### Measure a folder's total size
-
-To see how much space a folder (or a single file) uses in total, use `size`
-with the path as a positional argument:
-
-```sh
-python cleaner.py size "$HOME/storage/shared/Download"
-python cleaner.py size "$HOME/Downloads" --top 20
-python cleaner.py size "$HOME/Downloads" --json
+```bash
+filewise size
 ```
 
 Example output:
@@ -79,77 +103,97 @@ By subfolder:
    ...
 ```
 
-`size` counts every file under the path (the sum of the files' own sizes),
-does not follow symlinked folders, and reports anything it could not read as
-`Skipped`. It never modifies or deletes anything. Run without a path to
-measure your Termux home folder.
+`size` does **not** follow symlinked directories (to avoid double-counting).
+Unreadable paths are reported as `Skipped` in the summary and listed in the
+JSON output.
 
-On Windows, use `py cleaner.py ...` instead of `python cleaner.py`. For
-example:
+---
 
-```powershell
-py cleaner.py scan --path "$HOME\Downloads"
+## 2. Scan for cleanup candidates
+
+`scan` groups files that are typically safe to remove:
+
+- **Python cache** — `__pycache__/` directories and `.pyc` files
+- **App cache** — contents of `.cache/` directories
+- **Stale temporary files** — `.tmp` files not modified in 7+ days
+- **Stale logs** — `.log` files not modified in 7+ days
+
+Large personal files (≥10 MB, up to 20 shown) are listed **for review only**;
+they are never included in the cleanup list.
+
+```bash
+# Linux/macOS/Termux
+filewise scan
+filewise scan --path ~/Downloads
+filewise scan --path ~/Downloads --json
+filewise scan --path ~/Downloads --top 10
+
+# Windows
+filewise scan --path "$HOME\Downloads"
 ```
 
-## 3. Understand the report
+---
 
-The report separates files into these groups:
+## 3. Preview and clean
 
-- **Python cache** and **app cache:** generated cache files that are usually
-  safe to recreate.
-- **Stale temporary files** and **stale logs:** `.tmp` and `.log` files that
-  have not changed in at least seven days.
-- **Large personal files:** shown for review only. Filewise never includes
-  these in the cleanup list.
+`clean` shows what would be deleted (same as `scan`). With `--apply` it asks
+for confirmation, then deletes **all cleanup candidates** in the selected
+folder. Every file is re-checked against the safety rules immediately before
+deletion; deletion attempts are logged to `~/.filewise.log`.
 
-Each file includes its size and a last-access date when available. Some file
-systems do not update access dates, so treat them as a hint rather than proof
-that a file was opened recently.
+```bash
+# Dry run (preview only)
+filewise clean --path ~/Downloads
 
-A scan does not change or delete anything.
-
-## 4. Preview, then clean if you choose
-
-Preview the cleanup candidates for a folder:
-
-```sh
-python cleaner.py clean --path "$HOME/Downloads"
+# Actually delete — type "delete" when prompted
+filewise clean --path ~/Downloads --apply
 ```
 
-This is a dry run. If you decide to remove the listed candidates, run:
+> **Safety:** Filewise never removes protected files (source code, config,
+> documents, images, databases, `.git`, `.env`, etc.), never follows symlinks,
+> and never touches files modified in the last 7 days. The `--top` option only
+> limits display; `--apply` always removes **all** candidates.
 
-```sh
-python cleaner.py clean --path "$HOME/Downloads" --apply
+---
+
+## 4. Common commands
+
+```bash
+filewise size ~/Downloads
+filewise scan --path ~/Downloads
+filewise clean --path ~/Downloads        # dry run
+filewise clean --path ~/Downloads --apply
+filewise --version
+filewise --help
+filewise scan --help
 ```
 
-Read the list and confirm the selected folder. Filewise then asks you to type
-`delete`. Only type it if you want to remove **all cleanup candidates in that
-folder**. The `--top` option only limits how many files are displayed; it does
-not limit what `--apply` removes.
+---
 
-Every file is checked again before removal. Filewise only cleans recognized
-cache files and stale `.tmp`/`.log` files inside the folder you selected. It
-skips protected source, project, document, media, and database files, and does
-not follow symlinks. Deletion attempts are recorded in `~/.filewise.log`.
+## Permissions notes
 
-## Common commands
+- **macOS:** The first scan of protected folders (Documents, Desktop,
+  Downloads, iCloud Drive, etc.) will trigger a system prompt asking for
+  Terminal/IDE "Full Disk Access" or folder-specific permission. Grant it to
+  let Filewise read those locations.
+- **Windows:** Running in a non-elevated PowerShell/CMD works for user folders.
+  Scanning system folders (e.g. `C:\Windows\Temp`) requires an Administrator
+  terminal.
+- **Termux/Android:** `termux-setup-storage` is only needed for shared storage
+  (`~/storage/shared/...`). The Termux home (`~/`) is always accessible.
 
-```sh
-python cleaner.py scan
-python cleaner.py size "$HOME/storage/shared/Download"
-python cleaner.py size "$HOME/Downloads" --top 20
-python cleaner.py scan --path "$HOME/storage/shared/Download"
-python cleaner.py scan --path "$HOME/Downloads" --json
-python cleaner.py clean --path "$HOME/Downloads"
-python cleaner.py clean --path "$HOME/Downloads" --apply
-```
-
-Use `python cleaner.py --help`, `python cleaner.py scan --help`,
-`python cleaner.py size --help`, or `python cleaner.py clean --help` to see
-the available options.
+---
 
 ## Running the tests
 
-```sh
+```bash
 python3 -m unittest discover -s tests -v
+# Windows:
+py -m unittest discover -s tests -v
 ```
+
+---
+
+## License
+
+MIT — see [LICENSE](LICENSE).
