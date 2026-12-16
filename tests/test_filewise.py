@@ -8,10 +8,13 @@ from __future__ import annotations
 import io
 import json
 import sys
+import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from tempfile import TemporaryDirectory
+
+import os
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -220,6 +223,32 @@ class VersionTests(unittest.TestCase):
             cleaner.main(["--version"])
         self.assertEqual(ctx.exception.code, 0)
         self.assertEqual(out.getvalue().strip(), f"filewise {cleaner.__version__}")
+
+
+    def test_scanner_collects_empty_folders(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            empty = root / "completely" / "empty"
+            empty.mkdir(parents=True)
+            # Make it old enough
+            old = time.time() - 8 * 86400
+            os.utime(empty, (old, old))
+            non_empty = root / "not" / "empty"
+            non_empty.mkdir(parents=True)
+            write_file(non_empty / "file.txt", 10)
+            result = scan(root)
+            rel = {d.relative_to(root) for d in result.empty_dirs}
+            self.assertIn(Path("completely") / "empty", rel)
+            self.assertNotIn(Path("not") / "empty", rel)
+
+    def test_scanner_ignores_recent_empty_folders(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            recent = root / "recent_empty"
+            recent.mkdir()
+            result = scan(root)
+            rel = {d.relative_to(root) for d in result.empty_dirs}
+            self.assertNotIn(Path("recent_empty"), rel)
 
 
 if __name__ == "__main__":

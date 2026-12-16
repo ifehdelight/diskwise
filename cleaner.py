@@ -21,6 +21,7 @@ from scanner import (
     CATEGORY_LOGS,
     CATEGORY_PYTHON_CACHE,
     CATEGORY_TEMP,
+    STALE_AGE_SECONDS,
     ScanResult,
     measure,
     scan,
@@ -111,6 +112,11 @@ def print_summary(
             accessed = datetime.fromtimestamp(entry.atime, timezone.utc).astimezone().strftime("%Y-%m-%d")
             print(f"  {format_size(entry.size):>8}  {entry.path.relative_to(root)}  · last accessed {accessed}")
         print("  Last-access dates may be approximate or unchanged when the filesystem disables updates.")
+    if result.empty_dirs:
+        print(f"\nEmpty folders (stale ≥{STALE_AGE_SECONDS // 86400} days, reported only):")
+        for d in result.empty_dirs:
+            rel = d.relative_to(root)
+            print(f"  {rel}")
     if result.errors:
         print(f"\nCould not inspect {len(result.errors)} path(s).")
 
@@ -205,6 +211,7 @@ def cmd_scan(args: argparse.Namespace) -> int:
             "review_only_large_files": [entry_record(entry, root) for entry in result.reviewed_files],
             "largest_files": [entry_record(entry, root) for entry in result.large_files],
             "errors": result.errors,
+            "empty_folders": [str(d.relative_to(root)) for d in result.empty_dirs],
         }
         print(json.dumps(report, indent=2))
         return 0
