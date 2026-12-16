@@ -22,8 +22,8 @@ Filewise uses Python's standard library; it needs no extra Python packages.
 git clone https://github.com/ifehdelight/filewise.git
 cd filewise
 
-# Run directly from the repo (no install needed):
-python3 cleaner.py --help
+# Run straight from the clone — no install needed:
+./filewise --help
 
 # Or install globally/user-wide (adds `filewise` to PATH):
 pip install --user .
@@ -39,8 +39,8 @@ filewise --help
 git clone https://github.com/ifehdelight/filewise.git
 cd filewise
 
-# Run directly:
-py cleaner.py --help
+# Run straight from the clone — no install needed:
+.\filewise.cmd --help
 
 # Or install globally/user-wide (adds `filewise` to PATH):
 py -m pip install --user .
@@ -59,12 +59,22 @@ pkg install python git
 termux-setup-storage        # optional; grants access to shared storage
 git clone https://github.com/ifehdelight/filewise.git
 cd filewise
-python cleaner.py --help
+
+# Run straight from the clone — no pip install needed:
+./filewise --help
+
+# Optional: make `filewise` work from anywhere in Termux:
+ln -s "$PWD/filewise" "$PREFIX/bin/filewise"
+filewise --help
 ```
 
 ---
 
 ## 1. Measure a folder's total size
+
+> The examples below use `filewise`. From a clone without installing, replace
+> `filewise` with `./filewise` (Linux/macOS/Termux), `.\filewise.cmd`
+> (Windows), or `python3 cleaner.py` / `py cleaner.py`.
 
 `size` reports the sum of every file's apparent size (`st_size`), file/folder
 counts, the largest files, and per-subfolder totals. It is **read-only** and

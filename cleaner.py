@@ -41,6 +41,24 @@ def format_size(bytes_: int) -> str:
     return f"{bytes_:.1f}TB"
 
 
+def parse_size_arg(value: str) -> int:
+    """Parse a byte size such as ``512``, ``10KB`` or ``1.5MB`` (1024-based)."""
+    text = value.strip().upper()
+    multipliers = {"TB": 1024**4, "GB": 1024**3, "MB": 1024**2, "KB": 1024, "B": 1}
+    for suffix, multiplier in multipliers.items():
+        if text.endswith(suffix):
+            number = text[: -len(suffix)]
+            break
+    else:
+        number, multiplier = text, 1
+    try:
+        return int(float(number) * multiplier)
+    except ValueError:
+        raise argparse.ArgumentTypeError(
+            f"invalid size {value!r} (expected like 512, 10KB, 1.5MB)"
+        ) from None
+
+
 def log_line(verb: str, relative: str, detail: str = "") -> str:
     """One timestamped line for the deletion log."""
     stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -395,10 +413,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     size.add_argument(
         "--min-size",
-        type=int,
-        metavar="BYTES",
+        type=parse_size_arg,
+        metavar="SIZE",
         default=0,
-        help="only show subfolders with total size >= BYTES (default: 0)",
+        help="only show subfolders with total size >= SIZE, e.g. 10MB (default: 0)",
     )
     size.add_argument(
         "--json",

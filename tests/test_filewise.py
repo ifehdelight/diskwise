@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import io
 import json
+import os
+import subprocess
 import sys
 import time
 import unittest
@@ -14,9 +16,8 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-import os
-
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
 
 import cleaner  # noqa: E402
 from safety import check_path  # noqa: E402
@@ -249,6 +250,76 @@ class VersionTests(unittest.TestCase):
             result = scan(root)
             rel = {d.relative_to(root) for d in result.empty_dirs}
             self.assertNotIn(Path("recent_empty"), rel)
+
+
+class LauncherTests(unittest.TestCase):
+    """The repo-root `filewise` launcher must work from any directory."""
+
+    def run_launcher(self, *args: str, direct: bool = False) -> subprocess.CompletedProcess:
+        env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
+        argv = [str(ROOT / "filewise"), *args] if direct else [sys.executable, str(ROOT / "filewise"), *args]
+        return subprocess.run(
+            argv, cwd=str(ROOT.parent), capture_output=True, text=True, env=env, timeout=60
+        )
+
+    def test_launcher_version_from_other_cwd(self) -> None:
+        result = self.run_launcher("--version")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(cleaner.__version__, result.stdout)
+
+    @unittest.skipUnless(os.name == "posix", "direct exec needs a POSIX shell/shebang")
+    def test_launcher_direct_execution(self) -> None:
+        self.assertTrue(os.access(ROOT / "filewise", os.X_OK), "launcher must be executable")
+        result = self.run_launcher("--version", direct=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(cleaner.__version__, result.stdout)
+
+    def test_launcher_size_command(self) -> None:
+        with TemporaryDirectory() as tmp:
+            write_file(Path(tmp) / "a.bin", 2048)
+            result = self.run_launcher("size", tmp, "--json")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads(result.stdout)["total_bytes"], 2048)
+
+
+class ParseSizeArgTests(unittest.TestCase):
+    def test_units(self) -> None:
+        self.assertEqual(cleaner.parse_size_arg("512"), 512)
+        self.assertEqual(cleaner.parse_size_arg("512B"), 512)
+        self.assertEqual(cleaner.parse_size_arg("10KB"), 10 * 1024)
+        self.assertEqual(cleaner.parse_size_arg("10kb"), 10 * 1024)
+        self.assertEqual(cleaner.parse_size_arg("1.5MB"), int(1.5 * 1024**2))
+        self.assertEqual(cleaner.parse_size_arg("2GB"), 2 * 1024**3)
+
+    def test_invalid(self) -> None:
+        with self.assertRaises(Exception):
+            cleaner.parse_size_arg("lots")
+
+    def test_cli_human_min_size(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_file(root / "big" / "f.bin", 5000)
+            write_file(root / "tiny" / "f.bin", 10)
+            out = io.StringIO()
+            with redirect_stdout(out):
+                code = cleaner.main(["size", str(root), "--min-size", "1KB"])
+            self.assertEqual(code, 0)
+            self.assertIn("big/", out.getvalue())
+            # Min-size filters the subfolder breakdown (largest-files list
+            # still shows every large file regardless).
+            self.assertNotIn("tiny/  (", out.getvalue())
+
+
+class MeasureEmptyDirTests(unittest.TestCase):
+    def test_empty_subfolders_not_in_breakdown(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "empty_sub").mkdir()
+            write_file(root / "full" / "f.bin", 10)
+            report = measure(root)
+            names = {s.name for s in report.subfolders}
+            self.assertNotIn("empty_sub", names)
+            self.assertIn("full", names)
 
 
 if __name__ == "__main__":

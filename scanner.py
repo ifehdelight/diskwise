@@ -278,7 +278,7 @@ def measure(root: Path, *, top: int = 10, depth: int = 1, min_size: int = 0) -> 
             components = rel.parts[:depth]
             key = "." if not components else "/".join(components)
 
-        sub = subfolder_map.setdefault(key, SubfolderTotal(name=key))
+        sub: SubfolderTotal | None = None
 
         for filename in filenames:
             path = directory / filename
@@ -291,6 +291,10 @@ def measure(root: Path, *, top: int = 10, depth: int = 1, min_size: int = 0) -> 
             report.total_bytes += stat.st_size
             report.file_count += 1
 
+            # Created lazily so completely empty directories never appear
+            # as 0-byte rows in the breakdown.
+            if sub is None:
+                sub = subfolder_map.setdefault(key, SubfolderTotal(name=key))
             sub.size += stat.st_size
             sub.file_count += 1
 

@@ -21,7 +21,22 @@ Rules for this work:
 | 3 | CI: GitHub Actions matrix (Ubuntu/macOS/Windows × Python 3.10–3.13) | Completed (`9850f4d`, pushed; macOS fix verified) |
 | 4 | Per-OS documentation (install + usage for Windows/macOS/Linux/Termux) | Completed (`cd27939`, pushed) |
 | 5 | Empty-folder reporting in `scan` (cleaning deferred) | Completed (`80c8107`, pushed) |
-| 6 | `size --depth` and `--min-size` | Completed (this commit) |
+| 6 | `size --depth` and `--min-size` | Completed (`40c168d`, pushed) |
+| 7 | Fix: `filewise` command not found from a clone on Termux | Completed (this commit) |
+
+## Chunk 7 notes
+
+- Root cause: `filewise` was never installed on the Termux device
+  (`pip install .` needs setuptools + PyPI, both unavailable there), so
+  every `filewise ...` command failed with "command not found" even though
+  `python3 cleaner.py ...` worked.
+- Fix: repo-root `filewise` launcher (POSIX, executable) and `filewise.cmd`
+  (Windows) so a clone runs with no install; README updated; launcher
+  symlinked into `$PREFIX/bin` on the device.
+- Also: `--min-size` now accepts human sizes (`10MB`, `1.5KB`), and empty
+  directories no longer appear as 0-byte rows in `size` output.
+- Everything was tested locally (full unit suite + full CLI matrix through
+  both `cleaner.py` and the `filewise` launcher) before committing.
 
 ## Completed
 
