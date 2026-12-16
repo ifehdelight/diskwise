@@ -173,6 +173,21 @@ class PortabilityTests(unittest.TestCase):
             self.assertEqual(result.scanned_files, 1)
             self.assertEqual(len(result.candidates.get("python-cache", [])), 1)
 
+    def test_check_path_accepts_unresolved_root_spelling(self) -> None:
+        # Regression: on macOS the temp dir is under /var (a symlink to
+        # /private/var). Passing the unresolved root must not make the
+        # ancestor walk climb past it and veto everything as symlinked.
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            real = root / "real"
+            real.mkdir()
+            try:
+                alias = root / "alias"
+                alias.symlink_to(real, target_is_directory=True)
+            except OSError as exc:  # pragma: no cover - exotic filesystems
+                self.skipTest(f"symlinks unavailable: {exc}")
+            self.assertTrue(check_path(alias / "data.bin", root=alias).safe)
+
     def test_configure_output_streams_reconfigures_real_streams(self) -> None:
         from unittest.mock import patch
 

@@ -233,6 +233,7 @@ def check_path(path: Path, deep: bool = True, root: Path = HOME) -> Verdict:
     directory — e.g. a walk that prunes symlinked directories. Deletion
     must always use the default deep check.
     """
+    raw_root = root
     root = root.resolve()
     if path.is_symlink():
         return Verdict(False, "symlink: never followed or deleted")
@@ -240,8 +241,11 @@ def check_path(path: Path, deep: bool = True, root: Path = HOME) -> Verdict:
     if deep:
         # A symlinked ancestor could otherwise redirect a deletion to a
         # path that only *looks* eligible. Refuse to walk through any.
+        # Stop at the selected root in either spelling: callers may pass
+        # an unresolved root (e.g. macOS /var/..., which resolves to
+        # /private/var/...), and path parents may use either form.
         for parent in (path, *path.parents):
-            if parent == root:
+            if parent == root or parent == raw_root:
                 break
             if parent.is_symlink():
                 return Verdict(False, "symlink in path: never followed")
