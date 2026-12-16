@@ -202,7 +202,7 @@ class SizeReport:
     errors: list[str] = field(default_factory=list)
 
 
-def measure(root: Path, *, top: int = 10) -> SizeReport:
+def measure(root: Path, *, top: int = 10, depth: int = 1, min_size: int = 0) -> SizeReport:
     """Measure the apparent size of ``root`` (a file or folder).
 
     Unlike :func:`scan`, this is a pure size report: it counts everything
@@ -212,6 +212,10 @@ def measure(root: Path, *, top: int = 10) -> SizeReport:
     descended into (their targets are not double-counted); a symlink itself
     contributes only its own ``lstat`` size. Unreadable paths are recorded
     in ``errors`` and skipped rather than aborting the measurement.
+
+    ``depth`` controls how many levels of subfolders to aggregate separately:
+    1 = immediate children only (default), 0 = no breakdown, 2+ = deeper.
+    ``min_size`` omits subfolders whose total size is smaller.
     """
     root = Path(root).expanduser().resolve()
     report = SizeReport(root=root)
@@ -246,11 +250,14 @@ def measure(root: Path, *, top: int = 10) -> SizeReport:
         elif entry.size > heap[0][0]:
             heapq.heapreplace(heap, item)
 
+    # Subfolder aggregation keyed by the relative path from root,
+    # truncated to ``depth`` components.
     subfolder_map: dict[str, SubfolderTotal] = {}
 
     def on_error(error: OSError) -> None:
         report.errors.append(f"{error.filename}: {error.strerror or error}")
 
+    root_depth = len(root.parts)
     for dirpath, dirnames, filenames in os.walk(
         root, topdown=True, onerror=on_error, followlinks=False
     ):
@@ -263,6 +270,16 @@ def measure(root: Path, *, top: int = 10) -> SizeReport:
             name for name in dirnames if not (directory / name).is_symlink()
         ]
 
+        # Determine aggregation key for files in this directory.
+        rel = directory.relative_to(root)
+        if depth <= 0:
+            key = "."
+        else:
+            components = rel.parts[:depth]
+            key = "." if not components else "/".join(components)
+
+        sub = subfolder_map.setdefault(key, SubfolderTotal(name=key))
+
         for filename in filenames:
             path = directory / filename
             try:
@@ -274,9 +291,6 @@ def measure(root: Path, *, top: int = 10) -> SizeReport:
             report.total_bytes += stat.st_size
             report.file_count += 1
 
-            relative = path.relative_to(root)
-            key = relative.parts[0] if len(relative.parts) > 1 else "."
-            sub = subfolder_map.setdefault(key, SubfolderTotal(name=key))
             sub.size += stat.st_size
             sub.file_count += 1
 
@@ -289,7 +303,9 @@ def measure(root: Path, *, top: int = 10) -> SizeReport:
     report.largest = sorted(
         (entry for _, _, entry in heap), key=lambda item: item.size, reverse=True
     )
-    report.subfolders = sorted(
-        subfolder_map.values(), key=lambda sub: sub.size, reverse=True
-    )
+
+    # Filter and sort subfolders by size.
+    filtered = [s for s in subfolder_map.values() if s.size >= min_size]
+    filtered.sort(key=lambda sub: sub.size, reverse=True)
+    report.subfolders = filtered
     return report

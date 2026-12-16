@@ -224,6 +224,12 @@ def cmd_size(args: argparse.Namespace) -> int:
     if args.top < 0:
         print("--top must be zero or greater", file=sys.stderr)
         return 2
+    if args.depth < 0:
+        print("--depth must be zero or greater", file=sys.stderr)
+        return 2
+    if args.min_size < 0:
+        print("--min-size must be zero or greater", file=sys.stderr)
+        return 2
 
     root = Path(args.path).expanduser()
     if not root.exists():
@@ -231,7 +237,7 @@ def cmd_size(args: argparse.Namespace) -> int:
         return 2
     root = root.resolve()
 
-    report = measure(root, top=args.top)
+    report = measure(root, top=args.top, depth=args.depth, min_size=args.min_size)
 
     if args.json:
         payload = {
@@ -379,6 +385,20 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="N",
         default=10,
         help="how many of the largest files to list (default: 10)",
+    )
+    size.add_argument(
+        "--depth",
+        type=int,
+        metavar="N",
+        default=1,
+        help="subfolder breakdown depth: 0=none, 1=immediate children, 2+=deeper (default: 1)",
+    )
+    size.add_argument(
+        "--min-size",
+        type=int,
+        metavar="BYTES",
+        default=0,
+        help="only show subfolders with total size >= BYTES (default: 0)",
     )
     size.add_argument(
         "--json",
