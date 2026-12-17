@@ -1,0 +1,46 @@
+# Changelog
+
+All notable changes to Filewise are documented here, following
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.3.0] - 2026-12-17
+
+First tagged release.
+
+### Added
+
+- `size` command: total size of any file or folder (positional path),
+  largest files, per-subfolder breakdown (`--depth`), by-extension
+  breakdown, and `--min-size` noise filtering (human sizes like `10MB`).
+- `dupes` command: duplicate finder using size bucketing + SHA-256,
+  with wasted-space reporting.
+- `scan`/`clean` `--path` for scanning any folder, prioritized cleanup
+  candidates (Python cache, app cache, stale temp/log files), and
+  large personal files reported for review only (`--sort age|size`).
+- `scan` reports stale empty folders; `clean --apply` removes them
+  deepest-first.
+- Progress indicator on stderr for long walks (TTY only).
+- Packaging: `pip install` provides the `filewise` console script;
+  clones run without installation via the `./filewise` launcher
+  (or `filewise.cmd` on Windows).
+- Cross-platform support: Linux, macOS, Windows, and Termux/Android,
+  with a GitHub Actions test matrix (3 OSes × Python 3.10–3.13).
+
+### Safety
+
+- Dry-run by default; `--apply` requires typing `delete`.
+- Every deletion re-checked against the safety gate; attempts logged
+  to `~/.filewise.log`.
+- Protected source/config/documents/databases/`.git`/`.env`, live
+  SQLite `-wal`/`-shm` files, recent (7-day) temp/log files, and
+  symlink traversal are all refused — case-insensitively, so Windows
+  and macOS filesystems are covered too.
+
+### Fixed
+
+- macOS scan roots under `/var` (symlink to `/private/var`) no longer
+  cause every path to be vetoed as symlinked.
+- Windows console output forced to UTF-8.
