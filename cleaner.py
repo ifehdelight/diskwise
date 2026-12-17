@@ -311,6 +311,15 @@ def cmd_size(args: argparse.Namespace) -> int:
                 }
                 for sub in report.subfolders
             ],
+            "by_extension": [
+                {
+                    "extension": ext.extension,
+                    "size": ext.size,
+                    "size_human": format_size(ext.size),
+                    "file_count": ext.file_count,
+                }
+                for ext in report.by_extension
+            ],
         }
         print(json.dumps(payload, indent=2))
         return 0
@@ -339,6 +348,17 @@ def cmd_size(args: argparse.Namespace) -> int:
                 f"  {format_size(sub.size):>8}  {label}"
                 f"  ({sub.file_count:,} file(s))"
             )
+
+    if report.by_extension:
+        print("\nBy extension (top 15):")
+        for ext in report.by_extension[:15]:
+            print(
+                f"  {format_size(ext.size):>8}  {ext.extension}"
+                f"  ({ext.file_count:,} file(s))"
+            )
+        if len(report.by_extension) > 15:
+            rest = sum(e.size for e in report.by_extension[15:])
+            print(f"  {format_size(rest):>8}  ... {len(report.by_extension) - 15} more")
 
     if len(report.errors) > 1:
         print(f"\n{len(report.errors)} path(s) could not be read; see --json for details.")

@@ -190,6 +190,15 @@ class SubfolderTotal:
 
 
 @dataclass
+class ExtensionTotal:
+    """Aggregated size of files sharing one extension."""
+
+    extension: str
+    size: int = 0
+    file_count: int = 0
+
+
+@dataclass
 class SizeReport:
     """A size-only measurement of a file or folder. Read-only."""
 
@@ -199,6 +208,7 @@ class SizeReport:
     dir_count: int = 0
     largest: list[FileEntry] = field(default_factory=list)
     subfolders: list[SubfolderTotal] = field(default_factory=list)
+    by_extension: list[ExtensionTotal] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
 
 
@@ -234,6 +244,11 @@ def measure(root: Path, *, top: int = 10, depth: int = 1, min_size: int = 0) -> 
         report.file_count = 1
         if top > 0:
             report.largest = [entry]
+        if entry.size >= min_size:
+            ext = entry.path.suffix.lower() or "(no extension)"
+            report.by_extension = [
+                ExtensionTotal(extension=ext, size=entry.size, file_count=1)
+            ]
         return report
 
     # Min-heap of the largest files seen so far, bounded by ``top`` so a
@@ -253,6 +268,7 @@ def measure(root: Path, *, top: int = 10, depth: int = 1, min_size: int = 0) -> 
     # Subfolder aggregation keyed by the relative path from root,
     # truncated to ``depth`` components.
     subfolder_map: dict[str, SubfolderTotal] = {}
+    extension_map: dict[str, ExtensionTotal] = {}
 
     def on_error(error: OSError) -> None:
         report.errors.append(f"{error.filename}: {error.strerror or error}")
@@ -298,6 +314,13 @@ def measure(root: Path, *, top: int = 10, depth: int = 1, min_size: int = 0) -> 
             sub.size += stat.st_size
             sub.file_count += 1
 
+            ext = path.suffix.lower() or "(no extension)"
+            ext_total = extension_map.setdefault(
+                ext, ExtensionTotal(extension=ext)
+            )
+            ext_total.size += stat.st_size
+            ext_total.file_count += 1
+
             consider(
                 FileEntry(
                     path, stat.st_size, stat.st_mtime, stat.st_atime, ""
@@ -312,4 +335,8 @@ def measure(root: Path, *, top: int = 10, depth: int = 1, min_size: int = 0) -> 
     filtered = [s for s in subfolder_map.values() if s.size >= min_size]
     filtered.sort(key=lambda sub: sub.size, reverse=True)
     report.subfolders = filtered
+
+    filtered_ext = [e for e in extension_map.values() if e.size >= min_size]
+    filtered_ext.sort(key=lambda e: e.size, reverse=True)
+    report.by_extension = filtered_ext
     return report

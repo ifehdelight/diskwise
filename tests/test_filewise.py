@@ -372,5 +372,43 @@ class EmptyDirCleanTests(unittest.TestCase):
             self.assertTrue((root / "stale_empty" / "surprise.txt").exists())
 
 
+class ByExtensionTests(unittest.TestCase):
+    def test_extension_aggregation_and_sorting(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_file(root / "a.bin", 100)
+            write_file(root / "sub" / "b.BIN", 50)  # case-insensitive ext
+            write_file(root / "c.txt", 500)
+            write_file(root / "noext", 25)
+            report = measure(root)
+            by_ext = {e.extension: e for e in report.by_extension}
+            self.assertEqual(by_ext[".bin"].size, 150)
+            self.assertEqual(by_ext[".bin"].file_count, 2)
+            self.assertEqual(by_ext[".txt"].size, 500)
+            self.assertEqual(by_ext["(no extension)"].size, 25)
+            sizes = [e.size for e in report.by_extension]
+            self.assertEqual(sizes, sorted(sizes, reverse=True))
+
+    def test_min_size_filters_extensions(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_file(root / "big.bin", 1000)
+            write_file(root / "small.txt", 10)
+            report = measure(root, min_size=100)
+            exts = {e.extension for e in report.by_extension}
+            self.assertEqual(exts, {".bin"})
+
+    def test_size_json_includes_by_extension(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_file(root / "a.bin", 100)
+            out = io.StringIO()
+            with redirect_stdout(out):
+                cleaner.main(["size", str(root), "--json"])
+            payload = json.loads(out.getvalue())
+            self.assertEqual(payload["by_extension"][0]["extension"], ".bin")
+            self.assertEqual(payload["by_extension"][0]["size"], 100)
+
+
 if __name__ == "__main__":
     unittest.main()

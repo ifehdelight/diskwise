@@ -115,7 +115,7 @@ By subfolder:
 
 `size` does **not** follow symlinked directories (to avoid double-counting).
 Unreadable paths are reported as `Skipped` in the summary and listed in the
-JSON output.
+JSON output. The report also breaks totals down by file extension.
 
 ---
 
