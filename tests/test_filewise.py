@@ -238,7 +238,11 @@ class VersionTests(unittest.TestCase):
             non_empty.mkdir(parents=True)
             write_file(non_empty / "file.txt", 10)
             result = scan(root)
-            rel = {d.relative_to(root) for d in result.empty_dirs}
+            # scan() resolves the root internally; compare against the
+            # resolved spelling (macOS /var vs /private/var, Windows
+            # 8.3 short names vs long names).
+            resolved_root = root.resolve()
+            rel = {d.relative_to(resolved_root) for d in result.empty_dirs}
             self.assertIn(Path("completely") / "empty", rel)
             self.assertNotIn(Path("not") / "empty", rel)
 
@@ -248,7 +252,7 @@ class VersionTests(unittest.TestCase):
             recent = root / "recent_empty"
             recent.mkdir()
             result = scan(root)
-            rel = {d.relative_to(root) for d in result.empty_dirs}
+            rel = {d.relative_to(root.resolve()) for d in result.empty_dirs}
             self.assertNotIn(Path("recent_empty"), rel)
 
 
