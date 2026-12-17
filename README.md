@@ -76,6 +76,26 @@ filewise --help
 > `filewise` with `./filewise` (Linux/macOS/Termux), `.\filewise.cmd`
 > (Windows), or `python3 cleaner.py` / `py cleaner.py`.
 
+### Folder shortcuts
+
+Instead of remembering long paths like `~/storage/shared/Download` (or
+`/storage/emulated/0/Download`), use a friendly name — it works for `size`,
+`scan`, `clean`, and `dupes`:
+
+```bash
+filewise size downloads        # also: download, Downloads, DOWNLOAD
+filewise size pictures
+filewise scan --path videos
+filewise folders               # list every shortcut and where it points
+filewise folders --json
+```
+
+Available shortcuts: `home`, `downloads`/`download`, `documents`,
+`pictures`, `music`, `videos`/`movies`, `desktop`, `dcim`/`camera`,
+`shared`, `screenshots`. On Termux/Android they resolve to shared storage
+(`~/storage/shared/...`); on Linux/macOS/Windows to the usual home folders
+(`~/Downloads`, etc.).
+
 `size` reports the sum of every file's apparent size (`st_size`), file/folder
 counts, the largest files, and per-subfolder totals. It is **read-only** and
 never modifies anything.

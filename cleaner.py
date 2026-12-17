@@ -15,6 +15,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+from folders import known_folders, resolve_path_arg
 from safety import HOME, check_path, is_recent_temp_file
 from scanner import (
     CATEGORY_HOME_CACHE,
@@ -256,7 +257,7 @@ def preview(files: list[dict], header: str, limit: int | None) -> None:
 
 
 def selected_root(args: argparse.Namespace) -> Path | None:
-    root = Path(args.path).expanduser()
+    root = resolve_path_arg(args.path)
     if not root.is_dir():
         print(f"Folder does not exist or is not a directory: {root}", file=sys.stderr)
         return None
@@ -310,7 +311,7 @@ def cmd_size(args: argparse.Namespace) -> int:
         print("--min-size must be zero or greater", file=sys.stderr)
         return 2
 
-    root = Path(args.path).expanduser()
+    root = resolve_path_arg(args.path)
     if not root.exists():
         print(f"Path does not exist: {root}", file=sys.stderr)
         return 2
@@ -403,7 +404,7 @@ def cmd_dupes(args: argparse.Namespace) -> int:
         print("--min-size must be zero or greater", file=sys.stderr)
         return 2
 
-    root = Path(args.path).expanduser()
+    root = resolve_path_arg(args.path)
     if not root.exists():
         print(f"Path does not exist: {root}", file=sys.stderr)
         return 2
@@ -465,6 +466,23 @@ def cmd_dupes(args: argparse.Namespace) -> int:
 
     if report.errors:
         print(f"\nCould not read {len(report.errors)} path(s).")
+    return 0
+
+
+def cmd_folders(args: argparse.Namespace) -> int:
+    folders = known_folders()
+    if args.json:
+        payload = {
+            name: {"path": str(path), "exists": path.exists()}
+            for name, path in sorted(folders.items())
+        }
+        print(json.dumps(payload, indent=2))
+        return 0
+
+    width = max(len(name) for name in folders)
+    for name, path in sorted(folders.items()):
+        status = "exists" if path.exists() else "missing"
+        print(f"  {name:<{width}}  {path}  ({status})")
     return 0
 
 
@@ -636,6 +654,17 @@ def build_parser() -> argparse.ArgumentParser:
         help="output machine-readable JSON",
     )
     dupes.set_defaults(func=cmd_dupes)
+
+    folders_cmd = subparsers.add_parser(
+        "folders",
+        help="list well-known folder shortcuts and where they point",
+    )
+    folders_cmd.add_argument(
+        "--json",
+        action="store_true",
+        help="output machine-readable JSON",
+    )
+    folders_cmd.set_defaults(func=cmd_folders)
 
     clean = subparsers.add_parser(
         "clean",

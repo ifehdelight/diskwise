@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 import cleaner  # noqa: E402
+from folders import known_folders, resolve_path_arg  # noqa: E402
 from safety import check_path  # noqa: E402
 from scanner import find_duplicates, measure, scan  # noqa: E402
 
@@ -546,6 +547,66 @@ class DuplicateTests(unittest.TestCase):
             with redirect_stderr(err):
                 code = cleaner.main(["dupes", "/definitely/not/here"])
             self.assertEqual(code, 2)
+
+
+class KnownFoldersTests(unittest.TestCase):
+    def test_desktop_platform_defaults(self) -> None:
+        with TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            folders = known_folders(home)
+            self.assertEqual(folders["downloads"], home / "Downloads")
+            self.assertEqual(folders["videos"], home / "Videos")
+            self.assertEqual(folders["home"], home)
+
+    def test_shared_storage_preferred_when_present(self) -> None:
+        with TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            shared = home / "storage" / "shared"
+            (shared / "Download").mkdir(parents=True)
+            folders = known_folders(home)
+            self.assertEqual(folders["downloads"], shared / "Download")
+            self.assertEqual(folders["download"], shared / "Download")
+            self.assertEqual(folders["movies"], shared / "Movies")
+            self.assertEqual(folders["dcim"], shared / "DCIM")
+
+    def test_resolve_alias_is_case_insensitive(self) -> None:
+        with TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            (home / "storage" / "shared").mkdir(parents=True)
+            expected = home / "storage" / "shared" / "Download"
+            for alias in ("downloads", "Downloads", "DOWNLOAD", "Download"):
+                self.assertEqual(resolve_path_arg(alias, home=home), expected)
+
+    def test_resolve_literal_paths_unchanged(self) -> None:
+        with TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            self.assertEqual(
+                resolve_path_arg("some/relative/path", home=home),
+                Path("some/relative/path"),
+            )
+            self.assertEqual(
+                resolve_path_arg("./downloads", home=home), Path("./downloads")
+            )
+
+    def test_cli_folders_json(self) -> None:
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = cleaner.main(["folders", "--json"])
+        self.assertEqual(code, 0)
+        payload = json.loads(out.getvalue())
+        self.assertIn("downloads", payload)
+        self.assertIn("path", payload["downloads"])
+        self.assertIn("exists", payload["downloads"])
+
+    def test_cli_size_accepts_downloads_alias(self) -> None:
+        target = resolve_path_arg("downloads")
+        if not target.exists():
+            self.skipTest("no Downloads folder on this machine")
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = cleaner.main(["size", "downloads", "--top", "0"])
+        self.assertEqual(code, 0)
+        self.assertIn("Total size:", out.getvalue())
 
 
 if __name__ == "__main__":

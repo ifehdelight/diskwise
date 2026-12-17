@@ -31,4 +31,4 @@ Repository = "https://github.com/ifehdelight/filewise"
 version = { attr = "cleaner.__version__" }
 
 [tool.setuptools]
-py-modules = ["cleaner", "safety", "scanner"]
+py-modules = ["cleaner", "safety", "scanner", "folders"]
