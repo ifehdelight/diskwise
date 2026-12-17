@@ -48,7 +48,8 @@ Rules for this work:
 | 11 | `scan --sort size\|age` for the review list | Completed (`b367c02`, pushed) |
 | 12 | Progress indicator for long scans/measures | Completed (`2d0c38a`, pushed) |
 | 13 | `dupes` command: duplicate finder (same-size hashing) | Completed (`9393115`, pushed) |
-| 14 | Release hygiene: CHANGELOG, version bump, tag, GitHub release | Completed (this commit) |
+| 14 | Release hygiene: CHANGELOG, version bump, tag, GitHub release | Completed (`86cefa1`, tagged `v0.3.0`, released) |
+| 15 | Fix Windows path-separator assertion in empty-dir clean test | Completed (this commit) |
 
 ## Completed
 

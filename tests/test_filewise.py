@@ -352,7 +352,8 @@ class EmptyDirCleanTests(unittest.TestCase):
             self.assertFalse((root / ".cache" / "a.bin").exists())
             self.assertFalse((root / "stale_empty").exists())
             log_text = log_path.read_text(encoding="utf-8")
-            self.assertIn("DELETE .cache/a.bin", log_text)
+            # Native separators: backslash on Windows, slash elsewhere.
+            self.assertIn(f"DELETE {Path('.cache') / 'a.bin'}", log_text)
             self.assertIn("RMDIR stale_empty", log_text)
 
     def test_refilled_empty_dir_is_left_alone(self) -> None:
