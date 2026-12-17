@@ -42,8 +42,8 @@ Rules for this work:
 
 | # | Chunk | Status |
 |---|-------|--------|
-| 8 | CI: bump actions to v7 + Windows `filewise.cmd` smoke test | In progress |
-| 9 | Empty-folder cleaning in `clean --apply` | Pending |
+| 8 | CI: bump actions to v7 + Windows `filewise.cmd` smoke test | Completed (`ea9aade`, pushed) |
+| 9 | Empty-folder cleaning in `clean --apply` | Completed (this commit) |
 | 10 | `size` by-extension breakdown | Pending |
 | 11 | `scan --sort size\|age` for the review list | Pending |
 | 12 | Progress indicator for long scans/measures | Pending |

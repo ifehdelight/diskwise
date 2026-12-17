@@ -139,13 +139,19 @@ def print_summary(
         print(f"\nCould not inspect {len(result.errors)} path(s).")
 
 
-def delete_files(files: list[dict], root: Path = HOME) -> tuple[int, int, int]:
-    """Delete pre-screened files; returns (deleted, failed, freed_bytes).
+def delete_files(
+    files: list[dict], root: Path = HOME, empty_dirs: list[Path] | None = None
+) -> tuple[int, int, int, int, int]:
+    """Delete pre-screened files and stale empty folders.
 
-    The safety gate is re-run on each path immediately before ``unlink``,
-    because the filesystem may have changed since the scan.
+    Returns (deleted, failed, freed_bytes, dirs_removed, dirs_failed).
+    The safety gate is re-run on each path immediately before removal,
+    because the filesystem may have changed since the scan. Empty folders
+    are attempted deepest-first with ``rmdir``, which refuses to remove a
+    directory that is no longer empty.
     """
     deleted = failed = freed = 0
+    dirs_removed = dirs_failed = 0
 
     with DELETE_LOG.open("a", encoding="utf-8") as log:
         for f in files:
@@ -173,7 +179,36 @@ def delete_files(files: list[dict], root: Path = HOME) -> tuple[int, int, int]:
             freed += f["size"]
             log.write(log_line("DELETE", f["relative"]))
 
-    return deleted, failed, freed
+        for directory in sorted(
+            empty_dirs or (), key=lambda p: len(p.parts), reverse=True
+        ):
+            try:
+                relative = str(directory.relative_to(root))
+            except ValueError:
+                relative = str(directory)
+            try:
+                verdict = check_path(directory, root=root)
+            except OSError as exc:
+                dirs_failed += 1
+                log.write(log_line("SKIP", relative, str(exc)))
+                continue
+
+            if not verdict.safe:
+                dirs_failed += 1
+                log.write(log_line("SKIP", relative, verdict.reason))
+                continue
+
+            try:
+                directory.rmdir()
+            except OSError as exc:
+                dirs_failed += 1
+                log.write(log_line("FAIL", relative, str(exc)))
+                continue
+
+            dirs_removed += 1
+            log.write(log_line("RMDIR", relative))
+
+    return deleted, failed, freed, dirs_removed, dirs_failed
 
 
 def preview(files: list[dict], header: str, limit: int | None) -> None:
@@ -316,13 +351,19 @@ def cmd_clean(args: argparse.Namespace) -> int:
         return 2
     result = scan_files(root)
     files = candidate_records(result, root)
+    empty_dirs = result.empty_dirs
 
-    if not files:
+    if not files and not empty_dirs:
         print(f"Nothing to clean under {root}.")
         return 0
 
     print(f"Selected folder: {root}")
     preview(files, "Would delete", args.top)
+
+    if empty_dirs:
+        print(f"\nEmpty folders that will be removed ({len(empty_dirs)}):")
+        for d in sorted(empty_dirs, key=lambda p: len(p.parts), reverse=True):
+            print(f"  {d.relative_to(root)}")
 
     if not args.apply:
         print("\nDry-run only. Re-run with --apply to delete.")
@@ -332,7 +373,8 @@ def cmd_clean(args: argparse.Namespace) -> int:
     try:
         answer = input(
             f"Type '{CONFIRMATION_WORD}' to permanently delete all "
-            f"{len(files)} file(s) under {root}: "
+            f"{len(files)} file(s) and {len(empty_dirs)} empty folder(s) "
+            f"under {root}: "
         )
     except (EOFError, KeyboardInterrupt):
         print("\nAborted; nothing deleted.")
@@ -342,11 +384,18 @@ def cmd_clean(args: argparse.Namespace) -> int:
         print("Confirmation failed; nothing deleted.")
         return 1
 
-    deleted, failed, freed = delete_files(files, root)
+    deleted, failed, freed, dirs_removed, dirs_failed = delete_files(
+        files, root, empty_dirs
+    )
     print(f"\nDeleted {deleted} file(s), freed {format_size(freed)}.")
+    if dirs_removed or dirs_failed:
+        print(f"Removed {dirs_removed} empty folder(s).")
     print(f"Log: {DELETE_LOG}")
-    if failed:
-        print(f"{failed} file(s) skipped or failed; see the log for details.")
+    if failed or dirs_failed:
+        print(
+            f"{failed + dirs_failed} item(s) skipped or failed; "
+            "see the log for details."
+        )
         return 1
     return 0
 

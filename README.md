@@ -149,7 +149,9 @@ filewise scan --path "$HOME\Downloads"
 `clean` shows what would be deleted (same as `scan`). With `--apply` it asks
 for confirmation, then deletes **all cleanup candidates** in the selected
 folder. Every file is re-checked against the safety rules immediately before
-deletion; deletion attempts are logged to `~/.filewise.log`.
+deletion; deletion attempts are logged to `~/.filewise.log`. Stale empty
+folders reported by `scan` are also removed (deepest first) as part of
+`clean --apply`, and logged as `RMDIR`.
 
 ```bash
 # Dry run (preview only)

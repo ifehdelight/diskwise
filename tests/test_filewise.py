@@ -326,5 +326,51 @@ class MeasureEmptyDirTests(unittest.TestCase):
             self.assertIn("full", names)
 
 
+class EmptyDirCleanTests(unittest.TestCase):
+    def _prepare(self, root: Path) -> tuple[list[dict], list[Path]]:
+        write_file(root / ".cache" / "a.bin", 10)
+        empty = root / "stale_empty"
+        empty.mkdir(parents=True)
+        old = time.time() - 8 * 86400
+        os.utime(empty, (old, old))
+        result = scan(root.resolve())
+        return cleaner.candidate_records(result, root.resolve()), result.empty_dirs
+
+    def test_delete_files_removes_empty_dirs_and_logs(self) -> None:
+        from unittest.mock import patch
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            files, empty_dirs = self._prepare(root)
+            resolved = root.resolve()
+            log_path = root / "delete.log"
+            with patch.object(cleaner, "DELETE_LOG", log_path):
+                deleted, failed, freed, removed, dirs_failed = cleaner.delete_files(
+                    files, resolved, empty_dirs
+                )
+            self.assertEqual((deleted, failed, removed, dirs_failed), (1, 0, 1, 0))
+            self.assertFalse((root / ".cache" / "a.bin").exists())
+            self.assertFalse((root / "stale_empty").exists())
+            log_text = log_path.read_text(encoding="utf-8")
+            self.assertIn("DELETE .cache/a.bin", log_text)
+            self.assertIn("RMDIR stale_empty", log_text)
+
+    def test_refilled_empty_dir_is_left_alone(self) -> None:
+        from unittest.mock import patch
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            files, empty_dirs = self._prepare(root)
+            # Something new lands in the folder after the scan.
+            write_file(root / "stale_empty" / "surprise.txt", 5)
+            with patch.object(cleaner, "DELETE_LOG", root / "delete.log"):
+                _, _, _, removed, dirs_failed = cleaner.delete_files(
+                    files, root.resolve(), empty_dirs
+                )
+            self.assertEqual(removed, 0)
+            self.assertEqual(dirs_failed, 1)
+            self.assertTrue((root / "stale_empty" / "surprise.txt").exists())
+
+
 if __name__ == "__main__":
     unittest.main()
