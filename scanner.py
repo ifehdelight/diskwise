@@ -7,6 +7,7 @@ gate (:mod:`safety`) decides later whether a candidate may actually go.
 
 from __future__ import annotations
 
+import hashlib
 import heapq
 import itertools
 import os
@@ -370,4 +371,119 @@ def measure(
     filtered_ext = [e for e in extension_map.values() if e.size >= min_size]
     filtered_ext.sort(key=lambda e: e.size, reverse=True)
     report.by_extension = filtered_ext
+    return report
+
+
+@dataclass
+class DuplicateGroup:
+    """Files with identical size and identical content hash."""
+
+    size: int
+    digest: str
+    files: list[Path]
+
+    @property
+    def wasted(self) -> int:
+        """Bytes reclaimable by keeping one copy."""
+        return self.size * (len(self.files) - 1)
+
+
+@dataclass
+class DuplicateReport:
+    root: Path
+    groups: list[DuplicateGroup] = field(default_factory=list)
+    scanned_files: int = 0
+    hashed_files: int = 0
+    errors: list[str] = field(default_factory=list)
+
+    @property
+    def wasted_bytes(self) -> int:
+        return sum(group.wasted for group in self.groups)
+
+
+def _hash_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(64 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def find_duplicates(
+    root: Path,
+    *,
+    min_size: int = 1024 * 1024,
+    progress=None,
+    progress_interval: int = 1000,
+) -> DuplicateReport:
+    """Find duplicate files under ``root`` (read-only).
+
+    Two phases keep this cheap on large folders: files are first bucketed
+    by size (only buckets with collisions proceed), then just those files
+    are hashed. Symlinked directories are never descended into and symlink
+    files are skipped, so a file is never reported twice via a link.
+    """
+    root = Path(root).expanduser().resolve()
+    report = DuplicateReport(root=root)
+
+    try:
+        root_stat = root.stat()
+    except OSError as exc:
+        report.errors.append(f"{root}: {exc}")
+        return report
+
+    if not stat_module.S_ISDIR(root_stat.st_mode):
+        report.scanned_files = 1
+        return report
+
+    by_size: dict[int, list[Path]] = {}
+
+    def on_error(error: OSError) -> None:
+        report.errors.append(f"{error.filename}: {error.strerror or error}")
+
+    for dirpath, dirnames, filenames in os.walk(
+        root, topdown=True, onerror=on_error, followlinks=False
+    ):
+        directory = Path(dirpath)
+        dirnames[:] = sorted(
+            name for name in dirnames if not (directory / name).is_symlink()
+        )
+        for filename in sorted(filenames):
+            path = directory / filename
+            try:
+                stat = path.stat(follow_symlinks=False)
+            except OSError as exc:
+                report.errors.append(f"{path}: {exc}")
+                continue
+            if stat_module.S_ISLNK(stat.st_mode):
+                continue
+            report.scanned_files += 1
+            if (
+                progress is not None
+                and progress_interval > 0
+                and report.scanned_files % progress_interval == 0
+            ):
+                progress(report.scanned_files)
+            if stat.st_size >= min_size and stat.st_size > 0:
+                by_size.setdefault(stat.st_size, []).append(path)
+
+    for size, paths in by_size.items():
+        if len(paths) < 2:
+            continue
+        by_digest: dict[str, list[Path]] = {}
+        for path in paths:
+            try:
+                digest = _hash_file(path)
+            except OSError as exc:
+                report.errors.append(f"{path}: {exc}")
+                continue
+            report.hashed_files += 1
+            by_digest.setdefault(digest, []).append(path)
+        for digest, dupes in by_digest.items():
+            if len(dupes) > 1:
+                report.groups.append(
+                    DuplicateGroup(size=size, digest=digest, files=sorted(dupes))
+                )
+
+    report.groups.sort(key=lambda g: (g.wasted, g.size), reverse=True)
     return report

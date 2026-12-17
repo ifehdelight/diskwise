@@ -117,6 +117,17 @@ By subfolder:
 Unreadable paths are reported as `Skipped` in the summary and listed in the
 JSON output. The report also breaks totals down by file extension.
 
+### Find duplicate files
+
+`dupes` buckets files by size, hashes only the buckets with collisions
+(SHA-256), and groups files with identical content — read-only, nothing is
+deleted:
+
+```bash
+filewise dupes ~/Downloads                          # files >= 1MB by default
+filewise dupes ~/Downloads --min-size 10MB --top 5 --json
+```
+
 ---
 
 ## 2. Scan for cleanup candidates
@@ -172,6 +183,7 @@ filewise clean --path ~/Downloads --apply
 
 ```bash
 filewise size ~/Downloads
+filewise dupes ~/Downloads --min-size 10MB
 filewise scan --path ~/Downloads
 filewise clean --path ~/Downloads        # dry run
 filewise clean --path ~/Downloads --apply

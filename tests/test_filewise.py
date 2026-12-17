@@ -21,7 +21,7 @@ sys.path.insert(0, str(ROOT))
 
 import cleaner  # noqa: E402
 from safety import check_path  # noqa: E402
-from scanner import measure, scan  # noqa: E402
+from scanner import find_duplicates, measure, scan  # noqa: E402
 
 
 def write_file(path: Path, size: int) -> None:
@@ -488,6 +488,63 @@ class ProgressTests(unittest.TestCase):
             reporter(1234)
             cleaner.finish_progress(reporter)
         self.assertIn("Scanned 1,234 files...", fake.getvalue())
+
+
+class DuplicateTests(unittest.TestCase):
+    def test_finds_content_duplicates(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "a.bin").write_bytes(b"A" * 2048)
+            (root / "sub").mkdir()
+            (root / "sub" / "copy.bin").write_bytes(b"A" * 2048)
+            (root / "different.bin").write_bytes(b"B" * 2048)
+            (root / "unique.bin").write_bytes(b"C" * 3000)
+            report = find_duplicates(root, min_size=100)
+            self.assertEqual(len(report.groups), 1)
+            group = report.groups[0]
+            self.assertEqual(group.size, 2048)
+            self.assertEqual(len(group.files), 2)
+            self.assertEqual(group.wasted, 2048)
+            self.assertEqual(report.wasted_bytes, 2048)
+            # Only same-size collisions get hashed (3 of 4 files).
+            self.assertEqual(report.hashed_files, 3)
+
+    def test_min_size_excludes_small_duplicates(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "a.bin").write_bytes(b"A" * 50)
+            (root / "b.bin").write_bytes(b"A" * 50)
+            report = find_duplicates(root, min_size=100)
+            self.assertEqual(report.groups, [])
+
+    def test_three_copies_waste_two(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ("a.bin", "b.bin", "c.bin"):
+                (root / name).write_bytes(b"Z" * 1000)
+            report = find_duplicates(root, min_size=100)
+            self.assertEqual(len(report.groups), 1)
+            self.assertEqual(report.groups[0].wasted, 2000)
+
+    def test_cli_json_and_missing_path(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "a.bin").write_bytes(b"A" * 2048)
+            (root / "b.bin").write_bytes(b"A" * 2048)
+            out = io.StringIO()
+            with redirect_stdout(out):
+                code = cleaner.main(
+                    ["dupes", str(root), "--min-size", "100", "--json"]
+                )
+            self.assertEqual(code, 0)
+            payload = json.loads(out.getvalue())
+            self.assertEqual(payload["group_count"], 1)
+            self.assertEqual(payload["wasted_bytes"], 2048)
+
+            err = io.StringIO()
+            with redirect_stderr(err):
+                code = cleaner.main(["dupes", "/definitely/not/here"])
+            self.assertEqual(code, 2)
 
 
 if __name__ == "__main__":

@@ -46,8 +46,8 @@ Rules for this work:
 | 9 | Empty-folder cleaning in `clean --apply` | Completed (`ec05be3`, pushed) |
 | 10 | `size` by-extension breakdown | Completed (`a189312`, pushed) |
 | 11 | `scan --sort size\|age` for the review list | Completed (`b367c02`, pushed) |
-| 12 | Progress indicator for long scans/measures | Completed (this commit) |
-| 13 | `dupes` command: duplicate finder (same-size hashing) | Pending |
+| 12 | Progress indicator for long scans/measures | Completed (`2d0c38a`, pushed) |
+| 13 | `dupes` command: duplicate finder (same-size hashing) | Completed (this commit) |
 | 14 | Release hygiene: CHANGELOG, version bump, tag, GitHub release | Pending |
 
 ## Completed

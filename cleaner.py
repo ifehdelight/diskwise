@@ -23,6 +23,7 @@ from scanner import (
     CATEGORY_TEMP,
     STALE_AGE_SECONDS,
     ScanResult,
+    find_duplicates,
     measure,
     scan,
 )
@@ -394,6 +395,79 @@ def cmd_size(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_dupes(args: argparse.Namespace) -> int:
+    if args.top < 0:
+        print("--top must be zero or greater", file=sys.stderr)
+        return 2
+    if args.min_size < 0:
+        print("--min-size must be zero or greater", file=sys.stderr)
+        return 2
+
+    root = Path(args.path).expanduser()
+    if not root.exists():
+        print(f"Path does not exist: {root}", file=sys.stderr)
+        return 2
+    root = root.resolve()
+
+    reporter = progress_reporter()
+    report = find_duplicates(root, min_size=args.min_size, progress=reporter)
+    finish_progress(reporter)
+
+    if args.json:
+        payload = {
+            "root": str(root),
+            "min_size": args.min_size,
+            "scanned_files": report.scanned_files,
+            "hashed_files": report.hashed_files,
+            "group_count": len(report.groups),
+            "wasted_bytes": report.wasted_bytes,
+            "wasted_human": format_size(report.wasted_bytes),
+            "errors": report.errors,
+            "groups": [
+                {
+                    "size": g.size,
+                    "size_human": format_size(g.size),
+                    "count": len(g.files),
+                    "digest": g.digest,
+                    "wasted_bytes": g.wasted,
+                    "wasted_human": format_size(g.wasted),
+                    "files": [str(p.relative_to(root)) for p in g.files],
+                }
+                for g in report.groups
+            ],
+        }
+        print(json.dumps(payload, indent=2))
+        return 0
+
+    print(f"Folder: {root}")
+    print(
+        f"Duplicate groups: {len(report.groups)} "
+        f"(wasted {format_size(report.wasted_bytes)} if you keep one copy)"
+    )
+    print(
+        f"Scanned {report.scanned_files:,} files, hashed {report.hashed_files:,} candidates"
+    )
+
+    for group in report.groups[: args.top]:
+        print(
+            f"\n  {format_size(group.size)} each x{len(group.files)}"
+            f" — wasted {format_size(group.wasted)}"
+        )
+        for path in group.files:
+            print(f"    {path.relative_to(root)}")
+
+    if len(report.groups) > args.top:
+        rest = sum(g.wasted for g in report.groups[args.top :])
+        print(
+            f"\n  ... {len(report.groups) - args.top} more group(s),"
+            f" {format_size(rest)} wasted"
+        )
+
+    if report.errors:
+        print(f"\nCould not read {len(report.errors)} path(s).")
+    return 0
+
+
 def cmd_clean(args: argparse.Namespace) -> int:
     root = selected_root(args)
     if root is None:
@@ -530,6 +604,38 @@ def build_parser() -> argparse.ArgumentParser:
         help="output machine-readable JSON",
     )
     size.set_defaults(func=cmd_size)
+
+    dupes = subparsers.add_parser(
+        "dupes",
+        help="find duplicate files by content (read-only)",
+    )
+    dupes.add_argument(
+        "path",
+        nargs="?",
+        default=str(HOME),
+        metavar="PATH",
+        help="folder to search (default: Termux home)",
+    )
+    dupes.add_argument(
+        "--min-size",
+        type=parse_size_arg,
+        metavar="SIZE",
+        default=1024 * 1024,
+        help="ignore files smaller than SIZE, e.g. 10MB (default: 1MB)",
+    )
+    dupes.add_argument(
+        "--top",
+        type=int,
+        metavar="N",
+        default=20,
+        help="how many duplicate groups to list (default: 20)",
+    )
+    dupes.add_argument(
+        "--json",
+        action="store_true",
+        help="output machine-readable JSON",
+    )
+    dupes.set_defaults(func=cmd_dupes)
 
     clean = subparsers.add_parser(
         "clean",
