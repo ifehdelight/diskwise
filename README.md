@@ -148,6 +148,25 @@ filewise dupes ~/Downloads                          # files >= 1MB by default
 filewise dupes ~/Downloads --min-size 10MB --top 5 --json
 ```
 
+### Delete the largest / oldest files
+
+`top` lists the biggest or least-recently-used files in a folder. It is a
+**dry run by default**; `--apply` deletes exactly the listed files after you
+type `delete`. Hard protections always apply (`.git`, `.ssh`, `.env`,
+`LICENSE`, symlinks, files outside the folder), but the usual
+media/source suffix protection is lifted for this explicitly reviewed list —
+that's what lets you reclaim space from big downloads:
+
+```bash
+filewise top downloads --by size --limit 10            # preview
+filewise top downloads --by age --limit 10 --min-size 10MB
+filewise top downloads --by size --limit 10 --apply    # delete listed files
+filewise top downloads --by modified --json            # machine-readable
+```
+
+`--by age` uses last-access time (oldest first) and `--by modified` uses
+last-modified time. Access times can be approximate on some filesystems.
+
 ---
 
 ## 2. Scan for cleanup candidates
@@ -203,6 +222,7 @@ filewise clean --path ~/Downloads --apply
 
 ```bash
 filewise size ~/Downloads
+filewise top downloads --by size --limit 10
 filewise dupes ~/Downloads --min-size 10MB
 filewise scan --path ~/Downloads
 filewise clean --path ~/Downloads        # dry run

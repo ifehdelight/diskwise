@@ -50,7 +50,8 @@ Rules for this work:
 | 13 | `dupes` command: duplicate finder (same-size hashing) | Completed (`9393115`, pushed) |
 | 14 | Release hygiene: CHANGELOG, version bump, tag, GitHub release | Completed (`86cefa1`, tagged `v0.3.0`, released) |
 | 15 | Fix Windows path-separator assertion in empty-dir clean test | Completed (`aaec84d`, pushed) |
-| 16 | Known-folder shortcuts (`folders` command + path aliases) | Completed (this commit) |
+| 16 | Known-folder shortcuts (`folders` command + path aliases) | Completed (`69d9b56`, pushed) |
+| 17 | `top` command: delete largest/oldest files by explicit list | Completed (this commit) |
 
 ## Completed
 

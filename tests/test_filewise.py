@@ -22,7 +22,7 @@ sys.path.insert(0, str(ROOT))
 import cleaner  # noqa: E402
 from folders import known_folders, resolve_path_arg  # noqa: E402
 from safety import check_path  # noqa: E402
-from scanner import find_duplicates, measure, scan  # noqa: E402
+from scanner import find_duplicates, measure, scan, top_files  # noqa: E402
 
 
 def write_file(path: Path, size: int) -> None:
@@ -607,6 +607,90 @@ class KnownFoldersTests(unittest.TestCase):
             code = cleaner.main(["size", "downloads", "--top", "0"])
         self.assertEqual(code, 0)
         self.assertIn("Total size:", out.getvalue())
+
+
+class TopFilesTests(unittest.TestCase):
+    def test_by_size_limit_and_min_size(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_file(root / "small.bin", 10)
+            write_file(root / "big.mkv", 900)
+            write_file(root / "mid.bin", 400)
+            report = top_files(root, by="size", limit=2)
+            self.assertEqual([e.path.name for e in report.entries], ["big.mkv", "mid.bin"])
+            report = top_files(root, by="size", limit=10, min_size=500)
+            self.assertEqual([e.path.name for e in report.entries], ["big.mkv"])
+
+    def test_by_age_oldest_access_first(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            now = time.time()
+            write_file(root / "recent.bin", 100)
+            write_file(root / "old.bin", 100)
+            write_file(root / "mid.bin", 100)
+            os.utime(root / "recent.bin", (now - 1000, now - 1000))
+            os.utime(root / "old.bin", (now - 90000, now - 90000))
+            os.utime(root / "mid.bin", (now - 50000, now - 50000))
+            report = top_files(root, by="age", limit=10)
+            self.assertEqual(
+                [e.path.name for e in report.entries],
+                ["old.bin", "mid.bin", "recent.bin"],
+            )
+
+    def test_hard_protections_still_apply_in_explicit_mode(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_file(root / "movie.mkv", 900)  # suffix-protected normally
+            write_file(root / ".env", 999)
+            write_file(root / "LICENSE", 998)
+            write_file(root / ".git" / "big.bin", 997)
+            report = top_files(root, by="size", limit=10)
+            names = [e.path.name for e in report.entries]
+            self.assertEqual(names, ["movie.mkv"])
+
+    def test_explicit_check_path_suffix_bypass_only(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            movie = root / "movie.mkv"
+            self.assertFalse(check_path(movie, root=root).safe)
+            self.assertTrue(check_path(movie, root=root, explicit=True).safe)
+            self.assertFalse(check_path(root / ".env", root=root, explicit=True).safe)
+
+    def test_cli_top_apply_deletes_only_listed(self) -> None:
+        from unittest.mock import patch
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_file(root / "big.bin", 900)
+            write_file(root / "small.bin", 10)
+            log_path = root / "top.log"
+            with patch.object(cleaner, "DELETE_LOG", log_path), patch(
+                "builtins.input", return_value="delete"
+            ):
+                out = io.StringIO()
+                with redirect_stdout(out):
+                    code = cleaner.main(
+                        ["top", str(root), "--by", "size", "--limit", "1", "--apply"]
+                    )
+            self.assertEqual(code, 0)
+            self.assertFalse((root / "big.bin").exists())
+            self.assertTrue((root / "small.bin").exists())
+
+    def test_cli_top_json_and_apply_conflict(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_file(root / "a.bin", 100)
+            out = io.StringIO()
+            with redirect_stdout(out):
+                cleaner.main(["top", str(root), "--json"])
+            payload = json.loads(out.getvalue())
+            self.assertEqual(payload["files"][0]["relative"], "a.bin")
+
+            err = io.StringIO()
+            with redirect_stderr(err):
+                code = cleaner.main(["top", str(root), "--json", "--apply"])
+            self.assertEqual(code, 2)
+            self.assertTrue((root / "a.bin").exists())
 
 
 if __name__ == "__main__":

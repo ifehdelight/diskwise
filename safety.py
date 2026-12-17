@@ -217,7 +217,9 @@ def is_recent_temp_file(path: Path, now: float | None = None) -> bool:
     return current - mtime < RECENT_EXEMPTION_DAYS * 86_400
 
 
-def check_path(path: Path, deep: bool = True, root: Path = HOME) -> Verdict:
+def check_path(
+    path: Path, deep: bool = True, root: Path = HOME, explicit: bool = False
+) -> Verdict:
     """Decide whether ``path`` is even eligible for deletion.
 
     Order matters:
@@ -227,6 +229,11 @@ def check_path(path: Path, deep: bool = True, root: Path = HOME) -> Verdict:
     3. protected directory names veto everything below them;
     4. protected file names and source/config/data suffixes veto the file
        itself, unless it sits inside a recognised cache directory.
+
+    ``explicit=True`` drops only the suffix veto in rule 4. It exists for
+    the ``top`` command, where the user reviews the exact file list before
+    confirming; every other protection (symlinks, protected directories,
+    protected file names, outside-root) still applies.
 
     ``deep=False`` skips the symlink-ancestor walk and path resolution.
     Only use it when the caller already knows every ancestor is a real
@@ -273,7 +280,7 @@ def check_path(path: Path, deep: bool = True, root: Path = HOME) -> Verdict:
         return Verdict(False, "protected configuration file")
 
     inside_cache = is_inside_cache_dir(relative)
-    if not inside_cache and candidate.suffix.lower() in PROTECTED_SUFFIXES:
+    if not explicit and not inside_cache and candidate.suffix.lower() in PROTECTED_SUFFIXES:
         return Verdict(False, "protected file type")
 
     return Verdict(True, "eligible")

@@ -27,6 +27,7 @@ from scanner import (
     find_duplicates,
     measure,
     scan,
+    top_files,
 )
 
 DELETE_LOG = HOME / ".filewise.log"
@@ -165,7 +166,10 @@ def print_summary(
 
 
 def delete_files(
-    files: list[dict], root: Path = HOME, empty_dirs: list[Path] | None = None
+    files: list[dict],
+    root: Path = HOME,
+    empty_dirs: list[Path] | None = None,
+    explicit: bool = False,
 ) -> tuple[int, int, int, int, int]:
     """Delete pre-screened files and stale empty folders.
 
@@ -182,7 +186,7 @@ def delete_files(
         for f in files:
             path = Path(f["path"])
             try:
-                verdict = check_path(path, root=root)
+                verdict = check_path(path, root=root, explicit=explicit)
             except OSError as exc:
                 failed += 1
                 log.write(log_line("SKIP", f["relative"], str(exc)))
@@ -486,6 +490,87 @@ def cmd_folders(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_top(args: argparse.Namespace) -> int:
+    if args.limit < 0:
+        print("--limit must be zero or greater", file=sys.stderr)
+        return 2
+    if args.min_size < 0:
+        print("--min-size must be zero or greater", file=sys.stderr)
+        return 2
+    if args.apply and args.json:
+        print("--json cannot be combined with --apply", file=sys.stderr)
+        return 2
+
+    root = resolve_path_arg(args.path)
+    if not root.exists():
+        print(f"Path does not exist: {root}", file=sys.stderr)
+        return 2
+    root = root.resolve()
+
+    reporter = progress_reporter()
+    report = top_files(
+        root,
+        by=args.by,
+        limit=args.limit,
+        min_size=args.min_size,
+        progress=reporter,
+    )
+    finish_progress(reporter)
+
+    records = [entry_record(entry, root) for entry in report.entries]
+
+    if args.json:
+        payload = {
+            "root": str(root),
+            "by": args.by,
+            "limit": args.limit,
+            "min_size": args.min_size,
+            "scanned_files": report.scanned_files,
+            "errors": report.errors,
+            "files": records,
+            "total_bytes": sum(r["size"] for r in records),
+        }
+        print(json.dumps(payload, indent=2))
+        return 0
+
+    print(f"Folder: {root}")
+    if not records:
+        print(f"No files matched (by={args.by}, min-size={format_size(args.min_size)}).")
+        return 0
+
+    criterion = {"size": "size", "age": "last access (oldest first)", "modified": "last modified (oldest first)"}[args.by]
+    preview(records, f"Top files by {criterion}", None)
+    if args.by == "age":
+        print("Note: last-access times may be approximate on some filesystems.")
+
+    if not args.apply:
+        print("\nDry-run only. Re-run with --apply to delete these exact files.")
+        return 0
+
+    total = sum(r["size"] for r in records)
+    print()
+    try:
+        answer = input(
+            f"Type '{CONFIRMATION_WORD}' to permanently delete these "
+            f"{len(records)} file(s), {format_size(total)} total: "
+        )
+    except (EOFError, KeyboardInterrupt):
+        print("\nAborted; nothing deleted.")
+        return 1
+
+    if answer.strip() != CONFIRMATION_WORD:
+        print("Confirmation failed; nothing deleted.")
+        return 1
+
+    deleted, failed, freed, _, _ = delete_files(records, root, explicit=True)
+    print(f"\nDeleted {deleted} file(s), freed {format_size(freed)}.")
+    print(f"Log: {DELETE_LOG}")
+    if failed:
+        print(f"{failed} file(s) skipped or failed; see the log for details.")
+        return 1
+    return 0
+
+
 def cmd_clean(args: argparse.Namespace) -> int:
     root = selected_root(args)
     if root is None:
@@ -665,6 +750,49 @@ def build_parser() -> argparse.ArgumentParser:
         help="output machine-readable JSON",
     )
     folders_cmd.set_defaults(func=cmd_folders)
+
+    top = subparsers.add_parser(
+        "top",
+        help="preview or delete the largest/oldest files in a folder",
+    )
+    top.add_argument(
+        "path",
+        nargs="?",
+        default=str(HOME),
+        metavar="PATH",
+        help="folder to search (default: Termux home)",
+    )
+    top.add_argument(
+        "--by",
+        choices=["size", "age", "modified"],
+        default="size",
+        help="size=largest first, age=least recently accessed first, modified=oldest modified first (default: size)",
+    )
+    top.add_argument(
+        "--limit",
+        type=int,
+        metavar="N",
+        default=10,
+        help="how many files to select (default: 10)",
+    )
+    top.add_argument(
+        "--min-size",
+        type=parse_size_arg,
+        metavar="SIZE",
+        default=0,
+        help="ignore files smaller than SIZE, e.g. 10MB (default: 0)",
+    )
+    top.add_argument(
+        "--apply",
+        action="store_true",
+        help="actually delete the listed files after typed confirmation (default is a dry run)",
+    )
+    top.add_argument(
+        "--json",
+        action="store_true",
+        help="output the selection as JSON (cannot be combined with --apply)",
+    )
+    top.set_defaults(func=cmd_top)
 
     clean = subparsers.add_parser(
         "clean",
