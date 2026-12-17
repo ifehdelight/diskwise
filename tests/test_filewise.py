@@ -410,5 +410,44 @@ class ByExtensionTests(unittest.TestCase):
             self.assertEqual(payload["by_extension"][0]["size"], 100)
 
 
+class ReviewSortTests(unittest.TestCase):
+    def _tree(self, root: Path) -> None:
+        now = time.time()
+        write_file(root / "old_small.bin", 150)
+        write_file(root / "mid.bin", 400)
+        write_file(root / "new_big.bin", 900)
+        os.utime(root / "old_small.bin", (now - 30000, now - 30000))
+        os.utime(root / "mid.bin", (now - 20000, now - 20000))
+        os.utime(root / "new_big.bin", (now - 10000, now - 10000))
+
+    def test_age_sort_is_default(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._tree(root)
+            result = scan(root, large_min_bytes=100)
+            self.assertEqual(
+                [e.size for e in result.reviewed_files], [150, 400, 900]
+            )
+
+    def test_size_sort(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._tree(root)
+            result = scan(root, large_min_bytes=100, review_sort="size")
+            self.assertEqual(
+                [e.size for e in result.reviewed_files], [900, 400, 150]
+            )
+
+    def test_invalid_sort_rejected(self) -> None:
+        with TemporaryDirectory() as tmp:
+            with self.assertRaises(ValueError):
+                scan(Path(tmp), review_sort="bogus")
+
+    def test_cli_rejects_invalid_sort(self) -> None:
+        with self.assertRaises(SystemExit) as ctx:
+            cleaner.main(["scan", "--sort", "bogus"])
+        self.assertEqual(ctx.exception.code, 2)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -98,12 +98,18 @@ def scan(
     stale_age: int = STALE_AGE_SECONDS,
     large_min_bytes: int = LARGE_FILE_BYTES,
     large_limit: int = LARGE_FILE_LIMIT,
+    review_sort: str = "age",
 ) -> ScanResult:
     """Scan ``root`` recursively and classify what could be cleaned.
 
     Read-only: only statistics are collected. Errors are recorded and
     skipped rather than aborting the whole scan.
+
+    ``review_sort`` orders the review-only large files: ``"age"`` (oldest
+    last-accessed first, the default) or ``"size"`` (largest first).
     """
+    if review_sort not in ("age", "size"):
+        raise ValueError(f"review_sort must be 'age' or 'size', got {review_sort!r}")
     root = Path(root).expanduser().resolve()
     current_time = time.time() if now is None else now
     stale_before = current_time - stale_age
@@ -173,7 +179,10 @@ def scan(
     result.large_files = large[:large_limit]
     # Access times are best-effort: Android filesystems may disable updates.
     # Large personal files are surfaced for review, never as cleanup targets.
-    reviewed.sort(key=lambda item: (item.atime, -item.size))
+    if review_sort == "size":
+        reviewed.sort(key=lambda item: (-item.size, item.atime))
+    else:
+        reviewed.sort(key=lambda item: (item.atime, -item.size))
     result.reviewed_files = [
         item for item in reviewed if item.size >= large_min_bytes
     ][:large_limit]

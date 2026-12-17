@@ -66,9 +66,9 @@ def log_line(verb: str, relative: str, detail: str = "") -> str:
     return f"{stamp} {verb} {relative}{suffix}\n"
 
 
-def scan_files(root: Path = HOME) -> ScanResult:
+def scan_files(root: Path = HOME, review_sort: str = "age") -> ScanResult:
     """Collect safe cleanup candidates and separate review-only findings."""
-    return scan(root)
+    return scan(root, review_sort=review_sort)
 
 
 def entry_record(entry, root: Path = HOME) -> dict:
@@ -243,7 +243,7 @@ def cmd_scan(args: argparse.Namespace) -> int:
     root = selected_root(args)
     if root is None:
         return 2
-    result = scan_files(root)
+    result = scan_files(root, review_sort=args.sort)
     files = candidate_records(result, root)
 
     if args.json:
@@ -452,6 +452,12 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument(
         "--path", default=str(HOME), metavar="FOLDER",
         help="folder to inspect (default: Termux home)",
+    )
+    scan.add_argument(
+        "--sort",
+        choices=["age", "size"],
+        default="age",
+        help="order of the large-files review list: age=oldest accessed first (default), size=largest first",
     )
     scan.set_defaults(func=cmd_scan)
 
