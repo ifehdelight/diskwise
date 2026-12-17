@@ -38,6 +38,18 @@ Rules for this work:
 - Everything was tested locally (full unit suite + full CLI matrix through
   both `cleaner.py` and the `filewise` launcher) before committing.
 
+## Polish batch (2026-12-17)
+
+| # | Chunk | Status |
+|---|-------|--------|
+| 8 | CI: bump actions to v7 + Windows `filewise.cmd` smoke test | In progress |
+| 9 | Empty-folder cleaning in `clean --apply` | Pending |
+| 10 | `size` by-extension breakdown | Pending |
+| 11 | `scan --sort size\|age` for the review list | Pending |
+| 12 | Progress indicator for long scans/measures | Pending |
+| 13 | `dupes` command: duplicate finder (same-size hashing) | Pending |
+| 14 | Release hygiene: CHANGELOG, version bump, tag, GitHub release | Pending |
+
 ## Completed
 
 - `db0d653` — `feat: add size command for folders and files` (pushed)
