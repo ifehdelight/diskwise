@@ -99,6 +99,8 @@ def scan(
     large_min_bytes: int = LARGE_FILE_BYTES,
     large_limit: int = LARGE_FILE_LIMIT,
     review_sort: str = "age",
+    progress=None,
+    progress_interval: int = 1000,
 ) -> ScanResult:
     """Scan ``root`` recursively and classify what could be cleaned.
 
@@ -162,6 +164,12 @@ def scan(
 
             result.scanned_bytes += stat.st_size
             result.scanned_files += 1
+            if (
+                progress is not None
+                and progress_interval > 0
+                and result.scanned_files % progress_interval == 0
+            ):
+                progress(result.scanned_files)
 
             relative = path.relative_to(root)
             category = _classify(relative, path, stale_before, stat.st_mtime)
@@ -221,7 +229,15 @@ class SizeReport:
     errors: list[str] = field(default_factory=list)
 
 
-def measure(root: Path, *, top: int = 10, depth: int = 1, min_size: int = 0) -> SizeReport:
+def measure(
+    root: Path,
+    *,
+    top: int = 10,
+    depth: int = 1,
+    min_size: int = 0,
+    progress=None,
+    progress_interval: int = 1000,
+) -> SizeReport:
     """Measure the apparent size of ``root`` (a file or folder).
 
     Unlike :func:`scan`, this is a pure size report: it counts everything
@@ -315,6 +331,12 @@ def measure(root: Path, *, top: int = 10, depth: int = 1, min_size: int = 0) -> 
 
             report.total_bytes += stat.st_size
             report.file_count += 1
+            if (
+                progress is not None
+                and progress_interval > 0
+                and report.file_count % progress_interval == 0
+            ):
+                progress(report.file_count)
 
             # Created lazily so completely empty directories never appear
             # as 0-byte rows in the breakdown.

@@ -66,9 +66,32 @@ def log_line(verb: str, relative: str, detail: str = "") -> str:
     return f"{stamp} {verb} {relative}{suffix}\n"
 
 
-def scan_files(root: Path = HOME, review_sort: str = "age") -> ScanResult:
+def scan_files(root: Path = HOME, review_sort: str = "age", progress=None) -> ScanResult:
     """Collect safe cleanup candidates and separate review-only findings."""
-    return scan(root, review_sort=review_sort)
+    return scan(root, review_sort=review_sort, progress=progress)
+
+
+def progress_reporter():
+    """stderr progress callback for long walks, or None when not a TTY.
+
+    Writing to stderr keeps stdout (including --json) clean, and disabling
+    itself for pipes/files avoids polluting redirected logs.
+    """
+    if not sys.stderr.isatty():
+        return None
+
+    def report(count: int) -> None:
+        sys.stderr.write(f"\rScanned {count:,} files...")
+        sys.stderr.flush()
+
+    return report
+
+
+def finish_progress(reporter) -> None:
+    """End the progress line, if one was started."""
+    if reporter is not None:
+        sys.stderr.write("\n")
+        sys.stderr.flush()
 
 
 def entry_record(entry, root: Path = HOME) -> dict:
@@ -243,7 +266,9 @@ def cmd_scan(args: argparse.Namespace) -> int:
     root = selected_root(args)
     if root is None:
         return 2
-    result = scan_files(root, review_sort=args.sort)
+    reporter = progress_reporter()
+    result = scan_files(root, review_sort=args.sort, progress=reporter)
+    finish_progress(reporter)
     files = candidate_records(result, root)
 
     if args.json:
@@ -290,7 +315,11 @@ def cmd_size(args: argparse.Namespace) -> int:
         return 2
     root = root.resolve()
 
-    report = measure(root, top=args.top, depth=args.depth, min_size=args.min_size)
+    reporter = progress_reporter()
+    report = measure(
+        root, top=args.top, depth=args.depth, min_size=args.min_size, progress=reporter
+    )
+    finish_progress(reporter)
 
     if args.json:
         payload = {
@@ -369,7 +398,9 @@ def cmd_clean(args: argparse.Namespace) -> int:
     root = selected_root(args)
     if root is None:
         return 2
-    result = scan_files(root)
+    reporter = progress_reporter()
+    result = scan_files(root, progress=reporter)
+    finish_progress(reporter)
     files = candidate_records(result, root)
     empty_dirs = result.empty_dirs
 

@@ -449,5 +449,46 @@ class ReviewSortTests(unittest.TestCase):
         self.assertEqual(ctx.exception.code, 2)
 
 
+class ProgressTests(unittest.TestCase):
+    def test_scan_progress_callback(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for i in range(5):
+                write_file(root / f"f{i}.bin", 10)
+            calls: list[int] = []
+            scan(root, progress=calls.append, progress_interval=2)
+            self.assertEqual(calls, [2, 4])
+
+    def test_measure_progress_callback(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for i in range(5):
+                write_file(root / f"f{i}.bin", 10)
+            calls: list[int] = []
+            measure(root, progress=calls.append, progress_interval=2)
+            self.assertEqual(calls, [2, 4])
+
+    def test_reporter_disabled_when_stderr_not_tty(self) -> None:
+        from unittest.mock import patch
+
+        with patch.object(sys, "stderr", io.StringIO()):
+            self.assertIsNone(cleaner.progress_reporter())
+
+    def test_reporter_writes_to_tty_stderr(self) -> None:
+        from unittest.mock import patch
+
+        class FakeTTY(io.StringIO):
+            def isatty(self) -> bool:
+                return True
+
+        fake = FakeTTY()
+        with patch.object(sys, "stderr", fake):
+            reporter = cleaner.progress_reporter()
+            self.assertIsNotNone(reporter)
+            reporter(1234)
+            cleaner.finish_progress(reporter)
+        self.assertIn("Scanned 1,234 files...", fake.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()
