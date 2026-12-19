@@ -3,7 +3,7 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "filewise"
+name = "diskwise"
 dynamic = ["version"]
 description = "Safe, stdlib-only folder size reports and cache cleanup for Linux, macOS, Windows, and Termux."
 readme = "README.md"
@@ -21,11 +21,11 @@ classifiers = [
 ]
 
 [project.scripts]
-filewise = "cleaner:main"
+diskwise = "cleaner:main"
 
 [project.urls]
-Homepage = "https://github.com/ifehdelight/filewise"
-Repository = "https://github.com/ifehdelight/filewise"
+Homepage = "https://github.com/ifehdelight/diskwise"
+Repository = "https://github.com/ifehdelight/diskwise"
 
 [tool.setuptools.dynamic]
 version = { attr = "cleaner.__version__" }

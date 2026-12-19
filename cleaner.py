@@ -1,4 +1,4 @@
-"""Filewise — safe, stdlib-only file analysis and cleanup CLI for Termux.
+"""Diskwise — safe, stdlib-only file analysis and cleanup CLI for Termux.
 
 v1 scope: Termux home directories and caches only.
 Safety: read-only reporting by default. ``clean --apply`` re-runs the
@@ -30,9 +30,9 @@ from scanner import (
     top_files,
 )
 
-DELETE_LOG = HOME / ".filewise.log"
+DELETE_LOG = HOME / ".diskwise.log"
 CONFIRMATION_WORD = "delete"
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 
 def format_size(bytes_: int) -> str:
@@ -630,14 +630,14 @@ def cmd_clean(args: argparse.Namespace) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="filewise",
+        prog="diskwise",
         description="Measure folder sizes and safely clean eligible caches under a selected folder.",
     )
     parser.add_argument(
         "--version",
         action="version",
-        version=f"filewise {__version__}",
-        help="show the Filewise version and exit",
+        version=f"diskwise {__version__}",
+        help="show the Diskwise version and exit",
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 

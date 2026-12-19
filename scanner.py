@@ -1,4 +1,4 @@
-"""Read-only scanning for Filewise.
+"""Read-only scanning for Diskwise.
 
 Walks the Termux home once, classifying files into deletion *candidates*
 and report-only findings. Nothing is deleted or modified here; the safety

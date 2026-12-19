@@ -34,9 +34,9 @@ jobs:
 
       - name: Smoke-test the installed command
         run: |
-          filewise --version
-          filewise size . --top 2
+          diskwise --version
+          diskwise size . --top 2
 
       - name: Smoke-test the Windows launcher shim
         if: runner.os == 'Windows'
-        run: .\filewise.cmd --version
+        run: .\diskwise.cmd --version

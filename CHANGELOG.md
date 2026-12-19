@@ -1,10 +1,29 @@
 # Changelog
 
-All notable changes to Filewise are documented here, following
+All notable changes to Diskwise are documented here, following
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [0.4.0] - 2026-12-19
+
+### Renamed
+
+- Filewise is now **Diskwise**. The name `filewise` is already taken on
+  PyPI by an unrelated package, while `diskwise` was available. The
+  command, GitHub repository, and PyPI distribution all use `diskwise`
+  now; the deletion log moved from `~/.filewise.log` to
+  `~/.diskwise.log` (the old name remains safety-protected).
+
+### Added
+
+- `folders` command and known-folder path shortcuts (`downloads`,
+  `pictures`, `videos`, ...) that resolve per platform, so long
+  storage paths never need to be typed or remembered.
+- `top` command: preview or delete the largest / least recently
+  accessed / oldest modified files in a folder (`--by size|age|modified`),
+  always with an exact-path preview and typed confirmation.
 
 ## [0.3.0] - 2026-12-17
 
@@ -23,9 +42,9 @@ First tagged release.
 - `scan` reports stale empty folders; `clean --apply` removes them
   deepest-first.
 - Progress indicator on stderr for long walks (TTY only).
-- Packaging: `pip install` provides the `filewise` console script;
-  clones run without installation via the `./filewise` launcher
-  (or `filewise.cmd` on Windows).
+- Packaging: `pip install` provides the `diskwise` console script;
+  clones run without installation via the `./diskwise` launcher
+  (or `diskwise.cmd` on Windows).
 - Cross-platform support: Linux, macOS, Windows, and Termux/Android,
   with a GitHub Actions test matrix (3 OSes × Python 3.10–3.13).
 
@@ -33,7 +52,7 @@ First tagged release.
 
 - Dry-run by default; `--apply` requires typing `delete`.
 - Every deletion re-checked against the safety gate; attempts logged
-  to `~/.filewise.log`.
+  to `~/.diskwise.log`.
 - Protected source/config/documents/databases/`.git`/`.env`, live
   SQLite `-wal`/`-shm` files, recent (7-day) temp/log files, and
   symlink traversal are all refused — case-insensitively, so Windows

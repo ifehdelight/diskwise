@@ -1,4 +1,4 @@
-"""Known-folder shortcuts for Filewise path arguments.
+"""Known-folder shortcuts for Diskwise path arguments.
 
 On Termux/Android the folders people actually mean live under shared
 storage (``~/storage/shared/Download`` etc.), while on Linux, macOS, and

@@ -1,6 +1,6 @@
-# Filewise — Progress
+# Diskwise — Progress
 
-Overall objective: make Filewise work well on **Linux, macOS, Windows, and
+Overall objective: make Diskwise work well on **Linux, macOS, Windows, and
 Termux/Android**, level up its features, and keep each change small,
 tested, committed, and pushed before moving on.
 
@@ -17,32 +17,32 @@ Rules for this work:
 |---|-------|--------|
 | 0 | Progress tracking (`docs/PROGRESS.md`) | Completed (`c059f50`, pushed) |
 | 1 | Portability hardening: UTF-8 output, case-insensitive protection, broken-pipe guard | Completed (`b29958e`, pushed) |
-| 2 | Packaging: `pyproject.toml`, `filewise` console script, `--version`, `LICENSE` (MIT) | Completed (`1fb454f`, pushed) |
+| 2 | Packaging: `pyproject.toml`, `diskwise` console script, `--version`, `LICENSE` (MIT) | Completed (`1fb454f`, pushed) |
 | 3 | CI: GitHub Actions matrix (Ubuntu/macOS/Windows × Python 3.10–3.13) | Completed (`9850f4d`, pushed; macOS fix verified) |
 | 4 | Per-OS documentation (install + usage for Windows/macOS/Linux/Termux) | Completed (`cd27939`, pushed) |
 | 5 | Empty-folder reporting in `scan` (cleaning deferred) | Completed (`80c8107`, pushed) |
 | 6 | `size --depth` and `--min-size` | Completed (`40c168d`, pushed) |
-| 7 | Fix: `filewise` command not found from a clone on Termux | Completed (this commit) |
+| 7 | Fix: `diskwise` command not found from a clone on Termux | Completed (this commit) |
 
 ## Chunk 7 notes
 
-- Root cause: `filewise` was never installed on the Termux device
+- Root cause: `diskwise` was never installed on the Termux device
   (`pip install .` needs setuptools + PyPI, both unavailable there), so
-  every `filewise ...` command failed with "command not found" even though
+  every `diskwise ...` command failed with "command not found" even though
   `python3 cleaner.py ...` worked.
-- Fix: repo-root `filewise` launcher (POSIX, executable) and `filewise.cmd`
+- Fix: repo-root `diskwise` launcher (POSIX, executable) and `diskwise.cmd`
   (Windows) so a clone runs with no install; README updated; launcher
   symlinked into `$PREFIX/bin` on the device.
 - Also: `--min-size` now accepts human sizes (`10MB`, `1.5KB`), and empty
   directories no longer appear as 0-byte rows in `size` output.
 - Everything was tested locally (full unit suite + full CLI matrix through
-  both `cleaner.py` and the `filewise` launcher) before committing.
+  both `cleaner.py` and the `diskwise` launcher) before committing.
 
 ## Polish batch (2026-12-17)
 
 | # | Chunk | Status |
 |---|-------|--------|
-| 8 | CI: bump actions to v7 + Windows `filewise.cmd` smoke test | Completed (`ea9aade`, pushed) |
+| 8 | CI: bump actions to v7 + Windows `diskwise.cmd` smoke test | Completed (`ea9aade`, pushed) |
 | 9 | Empty-folder cleaning in `clean --apply` | Completed (`ec05be3`, pushed) |
 | 10 | `size` by-extension breakdown | Completed (`a189312`, pushed) |
 | 11 | `scan --sort size\|age` for the review list | Completed (`b367c02`, pushed) |
@@ -54,7 +54,8 @@ Rules for this work:
 | 17 | `top` command: delete largest/oldest files by explicit list | Completed (`ce691a1`, pushed) |
 | 18 | Launch prep 1: CI re-run on main + license verification | Completed (MIT confirmed via API; CI re-run triggered) |
 | 19 | Launch prep 2: README showcase (badges, why, demo) + repo topics | Completed (`47144a6`, pushed) |
-| 20 | Launch prep 3: community files (CONTRIBUTING, templates, SECURITY) | Completed (this commit) |
+| 20 | Launch prep 3: community files (CONTRIBUTING, templates, SECURITY) | Completed (`e942a06`, pushed) |
+| 21 | Rename Filewise → Diskwise (single-word PyPI name), release 0.4.0 | In progress (this commit) |
 
 ## Completed
 

@@ -3,7 +3,7 @@
 ## Reporting a vulnerability
 
 Please **do not** open a public issue for a safety problem — especially
-anything that could let Filewise delete files it should not.
+anything that could let Diskwise delete files it should not.
 
 Instead, report it privately using GitHub's vulnerability reporting:
 
@@ -31,4 +31,4 @@ Out of scope:
 - Social-engineering the user into typing `delete` on a malicious path
   they chose themselves
 
-Thank you for helping keep Filewise safe to run.
+Thank you for helping keep Diskwise safe to run.

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Filewise launcher — run Filewise straight from a clone, no install needed.
+"""Diskwise launcher — run Diskwise straight from a clone, no install needed.
 
 Usage:
-    ./filewise scan --path ~/Downloads
-    ./filewise size ~/Downloads
+    ./diskwise scan --path ~/Downloads
+    ./diskwise size ~/Downloads
 """
 
 import sys

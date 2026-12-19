@@ -1,4 +1,4 @@
-"""Tests for Filewise size reporting and scan totals.
+"""Tests for Diskwise size reporting and scan totals.
 
 Run from the project root:  python3 -m unittest discover -s tests -v
 """
@@ -224,7 +224,7 @@ class VersionTests(unittest.TestCase):
         with redirect_stdout(out), self.assertRaises(SystemExit) as ctx:
             cleaner.main(["--version"])
         self.assertEqual(ctx.exception.code, 0)
-        self.assertEqual(out.getvalue().strip(), f"filewise {cleaner.__version__}")
+        self.assertEqual(out.getvalue().strip(), f"diskwise {cleaner.__version__}")
 
 
     def test_scanner_collects_empty_folders(self) -> None:
@@ -258,11 +258,11 @@ class VersionTests(unittest.TestCase):
 
 
 class LauncherTests(unittest.TestCase):
-    """The repo-root `filewise` launcher must work from any directory."""
+    """The repo-root `diskwise` launcher must work from any directory."""
 
     def run_launcher(self, *args: str, direct: bool = False) -> subprocess.CompletedProcess:
         env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
-        argv = [str(ROOT / "filewise"), *args] if direct else [sys.executable, str(ROOT / "filewise"), *args]
+        argv = [str(ROOT / "diskwise"), *args] if direct else [sys.executable, str(ROOT / "diskwise"), *args]
         return subprocess.run(
             argv, cwd=str(ROOT.parent), capture_output=True, text=True, env=env, timeout=60
         )
@@ -274,7 +274,7 @@ class LauncherTests(unittest.TestCase):
 
     @unittest.skipUnless(os.name == "posix", "direct exec needs a POSIX shell/shebang")
     def test_launcher_direct_execution(self) -> None:
-        self.assertTrue(os.access(ROOT / "filewise", os.X_OK), "launcher must be executable")
+        self.assertTrue(os.access(ROOT / "diskwise", os.X_OK), "launcher must be executable")
         result = self.run_launcher("--version", direct=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn(cleaner.__version__, result.stdout)

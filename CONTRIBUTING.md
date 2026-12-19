@@ -1,11 +1,11 @@
-# Contributing to Filewise
+# Contributing to Diskwise
 
-Thanks for your interest in Filewise! Contributions of all sizes are welcome
+Thanks for your interest in Diskwise! Contributions of all sizes are welcome
 — bug reports, documentation, tests, and code.
 
 ## Ground rules
 
-Filewise is a **safety-first deletion tool**. The invariants below are not
+Diskwise is a **safety-first deletion tool**. The invariants below are not
 style preferences; please preserve them:
 
 - Standard library only. No new dependencies.
@@ -20,12 +20,12 @@ style preferences; please preserve them:
 ## Development setup
 
 ```bash
-git clone https://github.com/ifehdelight/filewise.git
-cd filewise
+git clone https://github.com/ifehdelight/diskwise.git
+cd diskwise
 
 # Run straight from the clone (no install needed):
-./filewise --help            # Linux/macOS/Termux
-# Windows: .\filewise.cmd --help
+./diskwise --help            # Linux/macOS/Termux
+# Windows: .\diskwise.cmd --help
 
 # Or install in editable mode:
 pip install -e .

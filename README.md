@@ -1,22 +1,22 @@
-# Filewise
+# Diskwise
 
-[![CI](https://github.com/ifehdelight/filewise/actions/workflows/tests.yml/badge.svg)](https://github.com/ifehdelight/filewise/actions/workflows/tests.yml)
+[![CI](https://github.com/ifehdelight/diskwise/actions/workflows/tests.yml/badge.svg)](https://github.com/ifehdelight/diskwise/actions/workflows/tests.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
-[![Latest release](https://img.shields.io/github/v/release/ifehdelight/filewise)](https://github.com/ifehdelight/filewise/releases)
+[![Latest release](https://img.shields.io/github/v/release/ifehdelight/diskwise)](https://github.com/ifehdelight/diskwise/releases)
 [![Dependencies: standard library only](https://img.shields.io/badge/dependencies-0-green.svg)]()
 
-Filewise helps you see what may be safe to clean in a folder. It groups known
+Diskwise helps you see what may be safe to clean in a folder. It groups known
 cache files and old temporary files, summarizes how much space they use, and
 shows large personal files separately so you can decide what is useful. It can
 also measure the total size of any file or folder.
 
-Filewise uses Python's standard library; it needs no extra Python packages.
+Diskwise uses Python's standard library; it needs no extra Python packages.
 
-## Why Filewise?
+## Why Diskwise?
 
 Tools like `du` and `ncdu` show you disk usage — but showing is not cleaning.
-Filewise is built around *safe deletion*:
+Diskwise is built around *safe deletion*:
 
 - **Dry-run by default.** Nothing is deleted until you pass `--apply` and
   type `delete`.
@@ -25,8 +25,8 @@ Filewise is built around *safe deletion*:
   symlinks) are always off-limits.
 - **Review vs. delete separation.** Large personal files are shown for your
   decision, never silently included in cleanup lists.
-- **Audit log.** Every deletion attempt is recorded in `~/.filewise.log`.
-- **Friendly paths.** `filewise size downloads` instead of remembering
+- **Audit log.** Every deletion attempt is recorded in `~/.diskwise.log`.
+- **Friendly paths.** `diskwise size downloads` instead of remembering
   `~/storage/shared/Download` (Termux) or `%USERPROFILE%\Downloads` (Windows).
 - **Zero dependencies.** Python standard library only — works the same on
   Termux, Linux, macOS, and Windows.
@@ -34,11 +34,11 @@ Filewise is built around *safe deletion*:
 ## Demo
 
 ```
-$ filewise folders
+$ diskwise folders
   downloads    /storage/emulated/0/Download  (exists)
   ...
 
-$ filewise size downloads --top 2
+$ diskwise size downloads --top 2
 Folder: /storage/emulated/0/Download
 Total size: 16.9GB (18,196,180,923 bytes)
 Files: 246 · Folders: 12
@@ -47,7 +47,7 @@ Largest files (top 2):
    561.3MB  The.Flash.(NKIRI.COM).2023.WEBRip....mkv
    516.4MB  Spider.Man.Brand.New.Day....mkv
 
-$ filewise top downloads --by age --limit 3 --min-size 10MB
+$ diskwise top downloads --by age --limit 3 --min-size 10MB
 Folder: /storage/emulated/0/Download
 Top files by last access (oldest first) 3 file(s), 755.3MB total:
    481.8MB  Spider-Man.Far.From.Home....mkv  · last accessed 2026-07-16
@@ -67,15 +67,15 @@ Dry-run only. Re-run with --apply to delete these exact files.
 # Fedora:        sudo dnf install python3
 # macOS:         brew install python   # or use the python.org installer
 
-git clone https://github.com/ifehdelight/filewise.git
-cd filewise
+git clone https://github.com/ifehdelight/diskwise.git
+cd diskwise
 
 # Run straight from the clone — no install needed:
-./filewise --help
+./diskwise --help
 
-# Or install globally/user-wide (adds `filewise` to PATH):
+# Or install globally/user-wide (adds `diskwise` to PATH):
 pip install --user .
-filewise --help
+diskwise --help
 ```
 
 ### Windows
@@ -84,44 +84,44 @@ filewise --help
 # Install Python 3.10+ from https://python.org/downloads (check "Add to PATH")
 # or: winget install Python.Python.3.12
 
-git clone https://github.com/ifehdelight/filewise.git
-cd filewise
+git clone https://github.com/ifehdelight/diskwise.git
+cd diskwise
 
 # Run straight from the clone — no install needed:
-.\filewise.cmd --help
+.\diskwise.cmd --help
 
-# Or install globally/user-wide (adds `filewise` to PATH):
+# Or install globally/user-wide (adds `diskwise` to PATH):
 py -m pip install --user .
-filewise --help
+diskwise --help
 ```
 
 > **Windows path length limit:** paths longer than 260 characters may fail
 > unless *Enable Win32 long paths* is set in Group Policy or the registry
 > (`HKLM\SYSTEM\CurrentControlSet\Control\FileSystem\LongPathsEnabled = 1`).
-> Filewise cannot bypass this OS limitation.
+> Diskwise cannot bypass this OS limitation.
 
 ### Termux (Android)
 
 ```bash
 pkg install python git
 termux-setup-storage        # optional; grants access to shared storage
-git clone https://github.com/ifehdelight/filewise.git
-cd filewise
+git clone https://github.com/ifehdelight/diskwise.git
+cd diskwise
 
 # Run straight from the clone — no pip install needed:
-./filewise --help
+./diskwise --help
 
-# Optional: make `filewise` work from anywhere in Termux:
-ln -s "$PWD/filewise" "$PREFIX/bin/filewise"
-filewise --help
+# Optional: make `diskwise` work from anywhere in Termux:
+ln -s "$PWD/diskwise" "$PREFIX/bin/diskwise"
+diskwise --help
 ```
 
 ---
 
 ## 1. Measure a folder's total size
 
-> The examples below use `filewise`. From a clone without installing, replace
-> `filewise` with `./filewise` (Linux/macOS/Termux), `.\filewise.cmd`
+> The examples below use `diskwise`. From a clone without installing, replace
+> `diskwise` with `./diskwise` (Linux/macOS/Termux), `.\diskwise.cmd`
 > (Windows), or `python3 cleaner.py` / `py cleaner.py`.
 
 ### Folder shortcuts
@@ -131,11 +131,11 @@ Instead of remembering long paths like `~/storage/shared/Download` (or
 `scan`, `clean`, and `dupes`:
 
 ```bash
-filewise size downloads        # also: download, Downloads, DOWNLOAD
-filewise size pictures
-filewise scan --path videos
-filewise folders               # list every shortcut and where it points
-filewise folders --json
+diskwise size downloads        # also: download, Downloads, DOWNLOAD
+diskwise size pictures
+diskwise scan --path videos
+diskwise folders               # list every shortcut and where it points
+diskwise folders --json
 ```
 
 Available shortcuts: `home`, `downloads`/`download`, `documents`,
@@ -150,19 +150,19 @@ never modifies anything.
 
 ```bash
 # Linux/macOS/Termux
-filewise size ~/Downloads
-filewise size ~/Downloads --top 20 --json
+diskwise size ~/Downloads
+diskwise size ~/Downloads --top 20 --json
 
 # Windows (PowerShell)
-filewise size "$HOME\Downloads"
-filewise size "$HOME\Downloads" --top 20 --json
+diskwise size "$HOME\Downloads"
+diskwise size "$HOME\Downloads" --top 20 --json
 ```
 
 Run without a path to measure the default folder (Termux home on Android,
 `$HOME` elsewhere):
 
 ```bash
-filewise size
+diskwise size
 ```
 
 Example output:
@@ -192,8 +192,8 @@ JSON output. The report also breaks totals down by file extension.
 deleted:
 
 ```bash
-filewise dupes ~/Downloads                          # files >= 1MB by default
-filewise dupes ~/Downloads --min-size 10MB --top 5 --json
+diskwise dupes ~/Downloads                          # files >= 1MB by default
+diskwise dupes ~/Downloads --min-size 10MB --top 5 --json
 ```
 
 ### Delete the largest / oldest files
@@ -206,10 +206,10 @@ media/source suffix protection is lifted for this explicitly reviewed list —
 that's what lets you reclaim space from big downloads:
 
 ```bash
-filewise top downloads --by size --limit 10            # preview
-filewise top downloads --by age --limit 10 --min-size 10MB
-filewise top downloads --by size --limit 10 --apply    # delete listed files
-filewise top downloads --by modified --json            # machine-readable
+diskwise top downloads --by size --limit 10            # preview
+diskwise top downloads --by age --limit 10 --min-size 10MB
+diskwise top downloads --by size --limit 10 --apply    # delete listed files
+diskwise top downloads --by modified --json            # machine-readable
 ```
 
 `--by age` uses last-access time (oldest first) and `--by modified` uses
@@ -231,13 +231,13 @@ they are never included in the cleanup list.
 
 ```bash
 # Linux/macOS/Termux
-filewise scan
-filewise scan --path ~/Downloads
-filewise scan --path ~/Downloads --json
-filewise scan --path ~/Downloads --top 10
+diskwise scan
+diskwise scan --path ~/Downloads
+diskwise scan --path ~/Downloads --json
+diskwise scan --path ~/Downloads --top 10
 
 # Windows
-filewise scan --path "$HOME\Downloads"
+diskwise scan --path "$HOME\Downloads"
 ```
 
 ---
@@ -247,19 +247,19 @@ filewise scan --path "$HOME\Downloads"
 `clean` shows what would be deleted (same as `scan`). With `--apply` it asks
 for confirmation, then deletes **all cleanup candidates** in the selected
 folder. Every file is re-checked against the safety rules immediately before
-deletion; deletion attempts are logged to `~/.filewise.log`. Stale empty
+deletion; deletion attempts are logged to `~/.diskwise.log`. Stale empty
 folders reported by `scan` are also removed (deepest first) as part of
 `clean --apply`, and logged as `RMDIR`.
 
 ```bash
 # Dry run (preview only)
-filewise clean --path ~/Downloads
+diskwise clean --path ~/Downloads
 
 # Actually delete — type "delete" when prompted
-filewise clean --path ~/Downloads --apply
+diskwise clean --path ~/Downloads --apply
 ```
 
-> **Safety:** Filewise never removes protected files (source code, config,
+> **Safety:** Diskwise never removes protected files (source code, config,
 > documents, images, databases, `.git`, `.env`, etc.), never follows symlinks,
 > and never touches files modified in the last 7 days. The `--top` option only
 > limits display; `--apply` always removes **all** candidates.
@@ -269,15 +269,15 @@ filewise clean --path ~/Downloads --apply
 ## 4. Common commands
 
 ```bash
-filewise size ~/Downloads
-filewise top downloads --by size --limit 10
-filewise dupes ~/Downloads --min-size 10MB
-filewise scan --path ~/Downloads
-filewise clean --path ~/Downloads        # dry run
-filewise clean --path ~/Downloads --apply
-filewise --version
-filewise --help
-filewise scan --help
+diskwise size ~/Downloads
+diskwise top downloads --by size --limit 10
+diskwise dupes ~/Downloads --min-size 10MB
+diskwise scan --path ~/Downloads
+diskwise clean --path ~/Downloads        # dry run
+diskwise clean --path ~/Downloads --apply
+diskwise --version
+diskwise --help
+diskwise scan --help
 ```
 
 ---
@@ -287,7 +287,7 @@ filewise scan --help
 - **macOS:** The first scan of protected folders (Documents, Desktop,
   Downloads, iCloud Drive, etc.) will trigger a system prompt asking for
   Terminal/IDE "Full Disk Access" or folder-specific permission. Grant it to
-  let Filewise read those locations.
+  let Diskwise read those locations.
 - **Windows:** Running in a non-elevated PowerShell/CMD works for user folders.
   Scanning system folders (e.g. `C:\Windows\Temp`) requires an Administrator
   terminal.

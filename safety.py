@@ -1,4 +1,4 @@
-"""Safety rules for Filewise.
+"""Safety rules for Diskwise.
 
 Every deletion candidate must pass :func:`check_path`. The rules are
 deliberately conservative: a path must live inside an allowed root, must
@@ -55,7 +55,8 @@ PROTECTED_FILES = frozenset(
         ".lesshst",
         ".npmignore",
         ".phone-cleaner.log",
-        ".filewise.log",
+        ".diskwise.log",
+        ".filewise.log",  # legacy name, still protected after the rename
         ".profile",
         ".python_history",
         ".tmux.conf",
