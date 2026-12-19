@@ -65,3 +65,32 @@ Please include:
 
 For anything that could delete files it should not, see `SECURITY.md`
 instead of opening a public issue.
+
+## Releasing (maintainers)
+
+1. Bump `__version__` in `cleaner.py` and add a `CHANGELOG.md` entry.
+2. Run the full test suite and the CLI smoke checks.
+3. Commit, push, then tag and publish a GitHub release:
+
+   ```bash
+   git tag -a vX.Y.Z -m "Diskwise vX.Y.Z"
+   git push origin vX.Y.Z
+   gh release create vX.Y.Z --title "Diskwise vX.Y.Z" --notes-file NOTES.md
+   ```
+
+4. Publishing the GitHub release automatically builds and uploads to PyPI
+   via `.github/workflows/publish.yml` (Trusted Publishing — no tokens).
+
+### One-time PyPI setup
+
+The PyPI project is named `diskwise` (the name `filewise` was already
+taken by an unrelated package). To enable publishing:
+
+1. Create/log into an account at <https://pypi.org/account/register/>.
+2. Go to *Publishing* → *Add a pending publisher* and enter:
+   - PyPI project name: `diskwise`
+   - Owner: `ifehdelight`
+   - Repository name: `diskwise`
+   - Workflow name: `publish.yml`
+   - Environment name: *(leave empty)*
+3. The first successful upload claims the project name.
