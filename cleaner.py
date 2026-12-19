@@ -27,6 +27,7 @@ from scanner import (
     find_duplicates,
     measure,
     scan,
+    search_files,
     top_files,
 )
 
@@ -571,6 +572,87 @@ def cmd_top(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_find(args: argparse.Namespace) -> int:
+    if args.min_size < 0:
+        print("--min-size must be zero or greater", file=sys.stderr)
+        return 2
+    if args.apply and args.json:
+        print("--json cannot be combined with --apply", file=sys.stderr)
+        return 2
+    if len(args.query.strip()) < 2:
+        print("Search query must be at least 2 characters", file=sys.stderr)
+        return 2
+
+    root = resolve_path_arg(args.path)
+    if not root.exists():
+        print(f"Path does not exist: {root}", file=sys.stderr)
+        return 2
+    root = root.resolve()
+
+    reporter = progress_reporter()
+    try:
+        report = search_files(
+            root, args.query, min_size=args.min_size, progress=reporter
+        )
+    except ValueError as exc:
+        finish_progress(reporter)
+        print(str(exc), file=sys.stderr)
+        return 2
+    finish_progress(reporter)
+
+    records = [entry_record(entry, root) for entry in report.entries]
+
+    if args.json:
+        payload = {
+            "root": str(root),
+            "query": args.query,
+            "min_size": args.min_size,
+            "scanned_files": report.scanned_files,
+            "errors": report.errors,
+            "files": records,
+            "total_bytes": sum(r["size"] for r in records),
+        }
+        print(json.dumps(payload, indent=2))
+        return 0
+
+    print(f"Folder: {root}")
+    if not records:
+        print(f"No files matching {args.query!r} under {root}.")
+        return 0
+
+    total = sum(r["size"] for r in records)
+    print(f"Matches for {args.query!r}: {len(records)} file(s), {format_size(total)} total:\n")
+    for r in records:
+        print(f"  {r['size_human']:>8}  {r['relative']}  · last accessed {r['last_accessed'][:10]}")
+    print(f"\nTotal: {format_size(total)} ({len(records)} files)")
+
+    if not args.apply:
+        print("\nDry-run only. Re-run with --apply to delete these exact files.")
+        return 0
+
+    print()
+    try:
+        answer = input(
+            f"Type '{CONFIRMATION_WORD}' to permanently delete these "
+            f"{len(records)} file(s), {format_size(total)} total: "
+        )
+    except (EOFError, KeyboardInterrupt):
+        print("\nAborted; nothing deleted.")
+        return 1
+
+    if answer.strip() != CONFIRMATION_WORD:
+        print("Confirmation failed; nothing deleted.")
+        return 1
+
+    deleted, failed, freed, _, _ = delete_files(records, root, explicit=True)
+    print(f"\nDeleted {deleted} file(s), freed {format_size(freed)}.")
+    print(f"Log: {DELETE_LOG}")
+    if failed:
+        print(f"{failed} file(s) skipped or failed; see the log for details.")
+        return 1
+    return 0
+
+
 def cmd_clean(args: argparse.Namespace) -> int:
     root = selected_root(args)
     if root is None:
@@ -793,6 +875,41 @@ def build_parser() -> argparse.ArgumentParser:
         help="output the selection as JSON (cannot be combined with --apply)",
     )
     top.set_defaults(func=cmd_top)
+
+    find = subparsers.add_parser(
+        "find",
+        help="search files by name and optionally delete the matches",
+    )
+    find.add_argument(
+        "query",
+        metavar="QUERY",
+        help="name to search for, e.g. \"Mr Robot\" (case/dots-insensitive)",
+    )
+    find.add_argument(
+        "path",
+        nargs="?",
+        default=str(HOME),
+        metavar="PATH",
+        help="folder to search (default: Termux home; aliases like downloads work)",
+    )
+    find.add_argument(
+        "--min-size",
+        type=parse_size_arg,
+        metavar="SIZE",
+        default=0,
+        help="ignore files smaller than SIZE, e.g. 10MB (default: 0)",
+    )
+    find.add_argument(
+        "--apply",
+        action="store_true",
+        help="actually delete the matching files after typed confirmation (default is a dry run)",
+    )
+    find.add_argument(
+        "--json",
+        action="store_true",
+        help="output the matches as JSON (cannot be combined with --apply)",
+    )
+    find.set_defaults(func=cmd_find)
 
     clean = subparsers.add_parser(
         "clean",

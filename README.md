@@ -206,6 +206,23 @@ diskwise top downloads --by modified --json            # machine-readable
 `--by age` uses last-access time (oldest first) and `--by modified` uses
 last-modified time. Access times can be approximate on some filesystems.
 
+### Search by name and delete a series
+
+Not sure what's safe to delete? Search first. `find` matches file names
+case- and separator-insensitively — `mr robot` matches
+`Mr.Robot.S01E01…mkv` and `Mr Robot/ep01.mkv` — previews every match, and
+with `--apply` deletes them all in one confirmed pass:
+
+```bash
+diskwise find "mr robot" downloads                  # preview (dry run)
+diskwise find "mr robot" downloads --apply          # delete all matches
+diskwise find "the flash" downloads --min-size 10MB --json
+```
+
+The query needs at least 2 characters, and the same hard protections as
+`top` always apply. This is the way to remove a whole series (episodes
+1–10) at once.
+
 ---
 
 ## 2. Scan for cleanup candidates
@@ -262,6 +279,7 @@ diskwise clean --path ~/Downloads --apply
 ```bash
 diskwise size ~/Downloads
 diskwise top downloads --by size --limit 10
+diskwise find "mr robot" downloads
 diskwise dupes ~/Downloads --min-size 10MB
 diskwise scan --path ~/Downloads
 diskwise clean --path ~/Downloads        # dry run

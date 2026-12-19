@@ -11,6 +11,7 @@ import hashlib
 import heapq
 import itertools
 import os
+import re
 import stat as stat_module
 import time
 from dataclasses import dataclass, field
@@ -599,4 +600,122 @@ def top_files(
     else:  # modified
         candidates.sort(key=lambda e: (e.mtime, -e.size))
     report.entries = candidates[:limit]
+    return report
+
+
+@dataclass
+class SearchReport:
+    """Files matching a name search under a root."""
+
+    root: Path
+    query: str
+    entries: list[FileEntry] = field(default_factory=list)
+    scanned_files: int = 0
+    errors: list[str] = field(default_factory=list)
+
+
+def _normalize_name(text: str) -> str:
+    """Lowercase and fold separators/dots/dashes to single spaces.
+
+    ``Mr.Robot.S01E01.mkv`` becomes ``mr robot s01e01 mkv`` so a query
+    typed the way a human would say it ("mr robot") matches file naming
+    used by releases.
+    """
+    return re.sub(r"[^a-z0-9]+", " ", text.lower()).strip()
+
+
+def search_files(
+    root: Path,
+    query: str,
+    *,
+    min_size: int = 0,
+    progress=None,
+    progress_interval: int = 1000,
+) -> SearchReport:
+    """Find files under ``root`` whose relative path matches ``query``.
+
+    Matching is case-insensitive and separator-insensitive: every word
+    of the normalized query must appear in the normalized relative
+    path, in any order. Files inside a matching folder therefore match
+    too (e.g. episodes under ``Mr Robot/``). The same explicit-mode
+    safety gate as :func:`top_files` applies: protected directories
+    and files, symlinks, and outside-root paths are always excluded.
+    """
+    normalized_query = _normalize_name(query)
+    if len(normalized_query) < 2:
+        raise ValueError("query must be at least 2 characters")
+
+    from safety import check_path
+
+    root = Path(root).expanduser().resolve()
+    report = SearchReport(root=root, query=query)
+    tokens = normalized_query.split()
+
+    try:
+        root_stat = root.stat()
+    except OSError as exc:
+        report.errors.append(f"{root}: {exc}")
+        return report
+
+    if not stat_module.S_ISDIR(root_stat.st_mode):
+        report.scanned_files = 1
+        if root_stat.st_size >= min_size and all(
+            token in _normalize_name(root.name) for token in tokens
+        ):
+            if check_path(root, root=root.parent, explicit=True).safe:
+                report.entries = [
+                    FileEntry(
+                        root,
+                        root_stat.st_size,
+                        root_stat.st_mtime,
+                        root_stat.st_atime,
+                        "",
+                    )
+                ]
+        return report
+
+    matches: list[FileEntry] = []
+
+    def on_error(error: OSError) -> None:
+        report.errors.append(f"{error.filename}: {error.strerror or error}")
+
+    for dirpath, dirnames, filenames in os.walk(
+        root, topdown=True, onerror=on_error, followlinks=False
+    ):
+        directory = Path(dirpath)
+        dirnames[:] = sorted(
+            name
+            for name in dirnames
+            if name.lower() not in _SKIP_DIRS
+            and not (directory / name).is_symlink()
+        )
+        for filename in sorted(filenames):
+            path = directory / filename
+            try:
+                stat = path.stat(follow_symlinks=False)
+            except OSError as exc:
+                report.errors.append(f"{path}: {exc}")
+                continue
+            if stat_module.S_ISLNK(stat.st_mode):
+                continue
+            report.scanned_files += 1
+            if (
+                progress is not None
+                and progress_interval > 0
+                and report.scanned_files % progress_interval == 0
+            ):
+                progress(report.scanned_files)
+            if stat.st_size < min_size:
+                continue
+            normalized_path = _normalize_name(str(path.relative_to(root)))
+            if not all(token in normalized_path for token in tokens):
+                continue
+            if not check_path(path, deep=False, root=root, explicit=True).safe:
+                continue
+            matches.append(
+                FileEntry(path, stat.st_size, stat.st_mtime, stat.st_atime, "")
+            )
+
+    matches.sort(key=lambda e: str(e.path.relative_to(root)).lower())
+    report.entries = matches
     return report

@@ -22,7 +22,7 @@ sys.path.insert(0, str(ROOT))
 import cleaner  # noqa: E402
 from folders import known_folders, resolve_path_arg  # noqa: E402
 from safety import check_path  # noqa: E402
-from scanner import find_duplicates, measure, scan, top_files  # noqa: E402
+from scanner import find_duplicates, measure, scan, search_files, top_files  # noqa: E402
 
 
 def write_file(path: Path, size: int) -> None:
@@ -691,6 +691,76 @@ class TopFilesTests(unittest.TestCase):
                 code = cleaner.main(["top", str(root), "--json", "--apply"])
             self.assertEqual(code, 2)
             self.assertTrue((root / "a.bin").exists())
+
+
+class SearchFilesTests(unittest.TestCase):
+    def test_dotted_release_names_match_spaced_query(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_file(root / "Mr.Robot.S01E01.1080p.mkv", 1000)
+            write_file(root / "Mr.Robot.S01E02.1080p.mkv", 1000)
+            write_file(root / "Other.Show.mkv", 1000)
+            report = search_files(root, "mr robot")
+            self.assertEqual(
+                [e.path.name for e in report.entries],
+                ["Mr.Robot.S01E01.1080p.mkv", "Mr.Robot.S01E02.1080p.mkv"],
+            )
+
+    def test_files_inside_matching_folder_match(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_file(root / "Mr Robot" / "ep01.mkv", 1000)
+            write_file(root / "Mr Robot" / "ep02.mkv", 1000)
+            report = search_files(root, "Mr Robot")
+            self.assertEqual(len(report.entries), 2)
+
+    def test_token_order_does_not_matter(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_file(root / "Robot.Mr.E03.mkv", 1000)
+            report = search_files(root, "mr robot")
+            self.assertEqual(len(report.entries), 1)
+
+    def test_short_query_rejected(self) -> None:
+        with TemporaryDirectory() as tmp:
+            with self.assertRaises(ValueError):
+                search_files(Path(tmp), "x")
+
+    def test_hard_protections_still_apply(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_file(root / "mr robot ep1.mkv", 1000)
+            write_file(root / ".git" / "mr-robot.bin", 1000)
+            report = search_files(root, "mr robot")
+            names = [e.path.name for e in report.entries]
+            self.assertEqual(names, ["mr robot ep1.mkv"])
+
+    def test_cli_apply_deletes_only_matches(self) -> None:
+        from unittest.mock import patch
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_file(root / "Mr.Robot.E01.mkv", 1000)
+            write_file(root / "Mr.Robot.E02.mkv", 1000)
+            write_file(root / "Other.mkv", 1000)
+            with patch.object(cleaner, "DELETE_LOG", root / "find.log"), patch(
+                "builtins.input", return_value="delete"
+            ):
+                out = io.StringIO()
+                with redirect_stdout(out):
+                    code = cleaner.main(
+                        ["find", "mr robot", str(root), "--apply"]
+                    )
+            self.assertEqual(code, 0)
+            self.assertFalse((root / "Mr.Robot.E01.mkv").exists())
+            self.assertFalse((root / "Mr.Robot.E02.mkv").exists())
+            self.assertTrue((root / "Other.mkv").exists())
+
+    def test_cli_short_query_returns_2(self) -> None:
+        err = io.StringIO()
+        with redirect_stderr(err):
+            code = cleaner.main(["find", "x"])
+        self.assertEqual(code, 2)
 
 
 if __name__ == "__main__":
