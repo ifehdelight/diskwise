@@ -1,11 +1,59 @@
 # Filewise
 
+[![CI](https://github.com/ifehdelight/filewise/actions/workflows/tests.yml/badge.svg)](https://github.com/ifehdelight/filewise/actions/workflows/tests.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
+[![Latest release](https://img.shields.io/github/v/release/ifehdelight/filewise)](https://github.com/ifehdelight/filewise/releases)
+[![Dependencies: standard library only](https://img.shields.io/badge/dependencies-0-green.svg)]()
+
 Filewise helps you see what may be safe to clean in a folder. It groups known
 cache files and old temporary files, summarizes how much space they use, and
 shows large personal files separately so you can decide what is useful. It can
 also measure the total size of any file or folder.
 
 Filewise uses Python's standard library; it needs no extra Python packages.
+
+## Why Filewise?
+
+Tools like `du` and `ncdu` show you disk usage — but showing is not cleaning.
+Filewise is built around *safe deletion*:
+
+- **Dry-run by default.** Nothing is deleted until you pass `--apply` and
+  type `delete`.
+- **Safety re-checks.** Every path is re-validated immediately before
+  removal; protected files (source, config, `.env`, databases, `.git`,
+  symlinks) are always off-limits.
+- **Review vs. delete separation.** Large personal files are shown for your
+  decision, never silently included in cleanup lists.
+- **Audit log.** Every deletion attempt is recorded in `~/.filewise.log`.
+- **Friendly paths.** `filewise size downloads` instead of remembering
+  `~/storage/shared/Download` (Termux) or `%USERPROFILE%\Downloads` (Windows).
+- **Zero dependencies.** Python standard library only — works the same on
+  Termux, Linux, macOS, and Windows.
+
+## Demo
+
+```
+$ filewise folders
+  downloads    /storage/emulated/0/Download  (exists)
+  ...
+
+$ filewise size downloads --top 2
+Folder: /storage/emulated/0/Download
+Total size: 16.9GB (18,196,180,923 bytes)
+Files: 246 · Folders: 12
+
+Largest files (top 2):
+   561.3MB  The.Flash.(NKIRI.COM).2023.WEBRip....mkv
+   516.4MB  Spider.Man.Brand.New.Day....mkv
+
+$ filewise top downloads --by age --limit 3 --min-size 10MB
+Folder: /storage/emulated/0/Download
+Top files by last access (oldest first) 3 file(s), 755.3MB total:
+   481.8MB  Spider-Man.Far.From.Home....mkv  · last accessed 2026-07-16
+   ...
+Dry-run only. Re-run with --apply to delete these exact files.
+```
 
 ---
 
