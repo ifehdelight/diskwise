@@ -53,8 +53,8 @@ Rules for this work:
 | 16 | Known-folder shortcuts (`folders` command + path aliases) | Completed (`69d9b56`, pushed) |
 | 17 | `top` command: delete largest/oldest files by explicit list | Completed (`ce691a1`, pushed) |
 | 18 | Launch prep 1: CI re-run on main + license verification | Completed (MIT confirmed via API; CI re-run triggered) |
-| 19 | Launch prep 2: README showcase (badges, why, demo) + repo topics | Completed (this commit) |
-| 20 | Launch prep 3: community files (CONTRIBUTING, templates, SECURITY) | Pending |
+| 19 | Launch prep 2: README showcase (badges, why, demo) + repo topics | Completed (`47144a6`, pushed) |
+| 20 | Launch prep 3: community files (CONTRIBUTING, templates, SECURITY) | Completed (this commit) |
 
 ## Completed
 
