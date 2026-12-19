@@ -67,15 +67,13 @@ Dry-run only. Re-run with --apply to delete these exact files.
 # Fedora:        sudo dnf install python3
 # macOS:         brew install python   # or use the python.org installer
 
+# From PyPI (installs the `diskwise` command):
+pip install diskwise
+
+# Or from a clone, no install needed for a quick run:
 git clone https://github.com/ifehdelight/diskwise.git
 cd diskwise
-
-# Run straight from the clone — no install needed:
 ./diskwise --help
-
-# Or install globally/user-wide (adds `diskwise` to PATH):
-pip install --user .
-diskwise --help
 ```
 
 ### Windows
@@ -84,15 +82,13 @@ diskwise --help
 # Install Python 3.10+ from https://python.org/downloads (check "Add to PATH")
 # or: winget install Python.Python.3.12
 
+# From PyPI (installs the `diskwise` command):
+py -m pip install diskwise
+
+# Or from a clone, no install needed for a quick run:
 git clone https://github.com/ifehdelight/diskwise.git
 cd diskwise
-
-# Run straight from the clone — no install needed:
 .\diskwise.cmd --help
-
-# Or install globally/user-wide (adds `diskwise` to PATH):
-py -m pip install --user .
-diskwise --help
 ```
 
 > **Windows path length limit:** paths longer than 260 characters may fail
@@ -105,14 +101,9 @@ diskwise --help
 ```bash
 pkg install python git
 termux-setup-storage        # optional; grants access to shared storage
-git clone https://github.com/ifehdelight/diskwise.git
-cd diskwise
 
-# Run straight from the clone — no pip install needed:
-./diskwise --help
-
-# Optional: make `diskwise` work from anywhere in Termux:
-ln -s "$PWD/diskwise" "$PREFIX/bin/diskwise"
+# From PyPI:
+pip install diskwise
 diskwise --help
 ```
 

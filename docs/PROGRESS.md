@@ -56,7 +56,7 @@ Rules for this work:
 | 19 | Launch prep 2: README showcase (badges, why, demo) + repo topics | Completed (`47144a6`, pushed) |
 | 20 | Launch prep 3: community files (CONTRIBUTING, templates, SECURITY) | Completed (`e942a06`, pushed) |
 | 21 | Rename Filewise → Diskwise (single-word PyPI name), release 0.4.0 | Completed (`3601bba`, pushed, tagged, released) |
-| 22 | PyPI trusted-publishing workflow (publish.yml) | Completed (this commit; awaiting PyPI pending-publisher registration) |
+| 22 | PyPI trusted-publishing workflow (publish.yml) | Completed (`4165a65`); **published v0.4.0 to PyPI** (wheel + sdist verified, `pip install diskwise` tested on Termux) |
 
 ## Completed
 
