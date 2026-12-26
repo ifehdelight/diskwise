@@ -6,6 +6,17 @@ All notable changes to Diskwise are documented here, following
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-26
+
+### Added
+
+- `find` command: search files by name — separator- and case-insensitive
+  (`mr robot` matches `Mr.Robot.S01E01…mkv` and files inside a
+  `Mr Robot/` folder) — with a full preview before any deletion.
+  `--apply` deletes all matches in one confirmed pass (minimum
+  2-character queries, hard safety protections retained), which makes
+  removing a whole downloaded series (episodes 1–10) a single command.
+
 ## [0.4.0] - 2026-12-19
 
 ### Renamed
