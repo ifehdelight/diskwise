@@ -60,7 +60,9 @@ Rules for this work:
 | 23 | `find` command: search by name (series cleanup) | Completed (`3bbb758`, pushed) |
 | 24 | Release 0.5.0 (`find` to PyPI) | Completed (`0edf74f`, tagged, released; PyPI 0.5.0 verified) |
 | 25 | Launch pack drafts (`docs/launch/`) | Completed (`a44075e`, pushed) |
-| 26 | Open-source polish (templates, funding, Dependabot, SOCIAL card) | Completed (this commit) |
+| 26 | Open-source polish (templates, funding, Dependabot, SOCIAL card) | Completed (`313c8e4`, pushed) |
+| 27 | Profile README: feature Diskwise + Discord badge | Completed (`f624382` on ifehdelight/ifehdelight) |
+| 28 | Release 0.6.0 | Completed (this commit) |
 
 ## Completed
 

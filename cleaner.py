@@ -33,7 +33,7 @@ from scanner import (
 
 DELETE_LOG = HOME / ".diskwise.log"
 CONFIRMATION_WORD = "delete"
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 
 
 def format_size(bytes_: int) -> str:

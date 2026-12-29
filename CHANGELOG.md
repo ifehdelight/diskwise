@@ -6,6 +6,16 @@ All notable changes to Diskwise are documented here, following
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-29
+
+### Added
+
+- Open-source scaffolding: PR template with safety checklist, issue
+  templates, security policy, contributor guide, funding config,
+  Dependabot for GitHub Actions, and a social-preview card.
+- The project was renamed from Filewise to Diskwise in 0.4.0; this
+  release is the first with the full community surface in place.
+
 ## [0.5.0] - 2026-12-26
 
 ### Added
