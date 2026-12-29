@@ -59,7 +59,8 @@ Rules for this work:
 | 22 | PyPI trusted-publishing workflow (publish.yml) | Completed (`4165a65`); **published v0.4.0 to PyPI** (wheel + sdist verified, `pip install diskwise` tested on Termux) |
 | 23 | `find` command: search by name (series cleanup) | Completed (`3bbb758`, pushed) |
 | 24 | Release 0.5.0 (`find` to PyPI) | Completed (`0edf74f`, tagged, released; PyPI 0.5.0 verified) |
-| 25 | Launch pack drafts (`docs/launch/`) | Completed (this commit) |
+| 25 | Launch pack drafts (`docs/launch/`) | Completed (`a44075e`, pushed) |
+| 26 | Open-source polish (templates, funding, Dependabot, SOCIAL card) | Completed (this commit) |
 
 ## Completed
 
